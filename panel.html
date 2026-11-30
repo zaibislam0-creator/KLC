@@ -7752,7 +7752,7 @@ function build(m){var vm={};FL.veh.forEach(function(v){vm[v.id]={v:v,trips:0,inc
  var R=[],T={trips:0,inc:0,exp:0,rep:0,p:0};
  Object.keys(vm).forEach(function(id){var r=vm[id];if(!r.trips&&!r.inc&&!r.exp&&!r.rep)return;
   r.list.sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:0});
-  var o={id:id,reg:r.v.reg_no||id,sub:[r.v.name,r.v.make].filter(Boolean).join(" · "),trips:r.trips,inc:r.inc,exp:r.exp,rep:r.rep,p:r.inc-r.exp-r.rep,list:r.list};
+  var o={id:id,reg:r.v.reg_no||id,sub:[r.v.name,r.v.make].filter(function(x,i,a){return x&&!/^\d+$/.test(String(x).trim())&&a.findIndex(function(y){return String(y).toLowerCase()===String(x).toLowerCase()})===i}).join(" · "),trips:r.trips,inc:r.inc,exp:r.exp,rep:r.rep,p:r.inc-r.exp-r.rep,list:r.list};
   R.push(o);T.trips+=o.trips;T.inc+=o.inc;T.exp+=o.exp;T.rep+=o.rep;T.p+=o.p});
  R.sort(function(a,b){return b.p-a.p});return{rows:R,tot:T}}
 function frozen(m){return db.mrep&&db.mrep[m]||null}
