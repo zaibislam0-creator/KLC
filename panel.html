@@ -7603,7 +7603,7 @@ document.addEventListener("change",function(e){var t=e.target;if(!t||!t.matches|
 #panelBody .btn.wa:not(.ghost):hover{background:#1DA851!important}</style>
 <style id="klc-tvcolor">#tvForm.tvb{--tc-inc:#2f7d57;--tc-inc-bg:#f6fbf8;--tc-inc-l:#d5eadd;--tc-exp:#b5622f;--tc-exp-bg:#fdf8f4;--tc-exp-l:#f0dccd;--tc-mnt:#3b64b0;--tc-mnt-bg:#f5f8fd;--tc-mnt-l:#d3dff2;--tc-chl:#7a5bb5;--tc-chl-bg:#f9f7fd;--tc-chl-l:#e2daf1;--tc-blt:#2f7f78;--tc-blt-bg:#f5fbfa;--tc-blt-l:#d3ebe8}#tvForm.tvb .tvb-top{margin:12px 16px 0;padding:10px 12px 12px;background:#fcfbf6;border:1px solid var(--line);border-top:3px solid #ece3c4;border-radius:10px}#tvForm.tvb .tvb-g{--c:var(--accent);--cb:#fff;--cl:var(--line);background:#fff;border:1px solid var(--line);border-top:3px solid var(--c);border-radius:10px;padding:0 0 10px;overflow:hidden}#tvForm.tvb .tvb-g:has(#tv_inc){--c:var(--tc-inc);--cb:var(--tc-inc-bg);--cl:var(--tc-inc-l)}#tvForm.tvb .tvb-g:has(#tv_exp){--c:var(--tc-exp);--cb:var(--tc-exp-bg);--cl:var(--tc-exp-l)}#tvForm.tvb .tvb-g:has(#tv_mnt){--c:var(--tc-mnt);--cb:var(--tc-mnt-bg);--cl:var(--tc-mnt-l)}#tvForm.tvb .tvb-g:has(#tv_chl){--c:var(--tc-chl);--cb:var(--tc-chl-bg);--cl:var(--tc-chl-l)}#tvForm.tvb .tvb-g:has(#tv_blt){--c:var(--tc-blt);--cb:var(--tc-blt-bg);--cl:var(--tc-blt-l)}#tvForm.tvb .tvb-g>h3{margin:0 0 10px;padding:9px 12px 0;color:var(--c)}#tvForm.tvb .tvb-g>div[id^="tv_"]{padding:0 10px}#tvForm.tvb .tvb-g>button[data-tv="add"]{margin:0 10px;color:var(--c) !important;background:#fff !important;border:1px dashed var(--cl) !important;box-shadow:none !important;font-weight:600}#tvForm.tvb .tvb-g .tv-row{background:#fff !important;border:1px solid var(--line) !important;border-left:3px solid var(--cl) !important;border-radius:8px !important}#tvForm.tvb .tvb-g .tv-row:has([data-tva]:not(:placeholder-shown)),#tvForm.tvb .tvb-g:has(#tv_chl,#tv_blt) .tv-row:has([data-tvl]:not(:placeholder-shown)){background:var(--cb) !important;border-left-color:var(--c) !important}#tvForm.tvb .tvb-g .tv-row [data-tvl]{color:var(--ink)}#tvForm.tvb .tvb-g .tv-row [data-tva]{font-weight:700;color:var(--ink)}#tvForm.tvb .tvb-g .tv-row .tv-mx{background:var(--tc-mnt-bg);border:1px solid var(--tc-mnt-l) !important;border-radius:8px}#tvForm.tvb .tvb-tot{background:#fff;color:var(--ink);border:1px solid var(--line);border-top:3px solid var(--burgundy,#7D1A1F);border-radius:10px}#tvForm.tvb .tvb-tot span{color:var(--ink) !important;padding-left:12px;position:relative}#tvForm.tvb .tvb-tot span::before{content:"";position:absolute;left:0;top:.45em;width:7px;height:7px;border-radius:50%;background:var(--line)}#tvForm.tvb .tvb-tot span:nth-child(1)::before{background:var(--tc-inc)}#tvForm.tvb .tvb-tot span:nth-child(2)::before{background:var(--tc-exp)}#tvForm.tvb .tvb-tot span:nth-child(3){color:var(--tc-inc) !important;font-weight:700}#tvForm.tvb .tvb-tot span:nth-child(3)::before{background:var(--tc-inc)}#tvForm.tvb .tvb-tot span:nth-child(4)::before{background:var(--tc-mnt)}#tvForm.tvb .tvb-g .tv-row:has(.tv-mx[style*="display:grid"]){background:var(--tc-mnt-bg) !important;border-left-color:var(--tc-mnt) !important}</style><style id="klc-cash-css">
 html.fleet-app .fcs-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:12px 0}
-html.fleet-app .fcs-rh,html.fleet-app .fcs-r{display:grid;grid-template-columns:96px minmax(0,1fr) 120px 120px 130px 44px;gap:8px;align-items:center;font-size:13.5px}
+html.fleet-app .fcs-rh,html.fleet-app .fcs-r{display:grid;grid-template-columns:96px minmax(0,1fr) 120px 120px 130px 150px;gap:8px;align-items:center;font-size:13.5px}
 html.fleet-app .fcs-rh{padding:8px 0;border-bottom:1px solid var(--fl-line);font-size:12px;color:var(--fl-mut)}
 html.fleet-app .fcs-r{padding:10px 0;border-bottom:1px solid var(--fl-line)}
 html.fleet-app .fcs-a,html.fleet-app .fcs-b,html.fleet-app .fcs-rh span:nth-child(4),html.fleet-app .fcs-rh span:nth-child(5){text-align:right}
@@ -7615,6 +7615,10 @@ html.fleet-app .fcs-x{text-align:right}
 .fcs-l{display:grid;gap:4px;font-size:13px;color:var(--fl-mut,#6F665F);margin:10px 0}
 .fcs-l input,.fcs-l select{width:100%;min-height:44px;box-sizing:border-box}
 .fcs-er{color:var(--accent,#821B20);font-size:13px;min-height:18px;margin:6px 0}
+.fcs-wa{display:grid;gap:8px;margin:10px 0;padding:12px;border:1px solid var(--fl-line,#E4DED6);border-radius:10px}
+.fcs-wa input{width:100%;min-height:44px;box-sizing:border-box}
+.fcs-bx .btn.wa:not(.ghost){background:#128C4A!important;border-color:#128C4A!important;color:#fff!important}
+html.fleet-app .fcs-x .btn.wa{margin-right:6px}
 .fcs-bt{display:flex;justify-content:flex-end;gap:8px}
 .fcs-sh{border:1px solid var(--fl-line,#E4DED6);border-radius:10px;padding:8px 12px;margin:8px 0}
 .fcs-sr{display:flex;justify-content:space-between;padding:4px 0;font-size:14px}
@@ -7658,7 +7662,7 @@ window.fcsHTML=function(){
  h+='<div class="fcs-cards">'+PN.map(function(n){return'<div class="fl-card"><b>'+tvM(s.per[n])+'</b><span>'+E(n)+'</span><small style="display:block;margin-top:2px">Received since '+E(mName(s.c.start))+'</small></div>'}).join("")+'<div class="fl-card"><b>'+tvM(s.ch)+'</b><span>Charity given</span><small style="display:block;margin-top:2px">Since '+E(mName(s.c.start))+'</small></div></div>';
  var R=rows(s),all=!!window.__fcsAll,V=all?R:R.slice(0,10);
  h+='<div class="panel"><div class="ph"><h3>Cash ledger</h3><span class="hint">All months, newest first · <a href="#" data-fcs="open">Set opening cash</a></span></div><div class="fcs-rh"><span>Date</span><span>Entry</span><span>Where</span><span>Amount</span><span>Cash in hand</span><span></span></div>'
- +V.map(function(r){return'<div class="fcs-r"><span class="fcs-d">'+E(flFmtD(r.d))+'</span><span class="fcs-t">'+E(r.t)+(r.e&&r.e.note?' <small class="hint">· '+E(r.e.note)+'</small>':'')+'</span><span class="fcs-w">'+E(r.w)+'</span><span class="fcs-a">'+sg(r.a)+'</span><span class="fcs-b">'+tvM(r.b)+'</span><span class="fcs-x">'+(r.e&&!r.e.lk?'<button type="button" class="btn ghost sm" data-fcs="del" data-id="'+E(r.e.id)+'" aria-label="Delete this entry">✕</button>':r.e?'<small class="hint">Locked</small>':'')+'</span></div>'}).join("")
+ +V.map(function(r){return'<div class="fcs-r"><span class="fcs-d">'+E(flFmtD(r.d))+'</span><span class="fcs-t">'+E(r.t)+(r.e&&r.e.note?' <small class="hint">· '+E(r.e.note)+'</small>':'')+'</span><span class="fcs-w">'+E(r.w)+'</span><span class="fcs-a">'+sg(r.a)+'</span><span class="fcs-b">'+tvM(r.b)+'</span><span class="fcs-x">'+(r.e&&r.e.type==="partner"?'<button type="button" class="btn wa sm" data-fcs="wa" data-id="'+E(r.e.id)+'" aria-label="Send details on WhatsApp">WhatsApp</button>':'')+(r.e&&!r.e.lk?'<button type="button" class="btn ghost sm" data-fcs="del" data-id="'+E(r.e.id)+'" aria-label="Delete this entry">✕</button>':r.e?'<small class="hint">Locked</small>':'')+'</span></div>'}).join("")
  +(R.length>10?'<p style="margin:10px 0 0"><button type="button" class="btn ghost sm" data-fcs="more">'+(all?"Show less":"Show all ("+R.length+")")+'</button></p>':"")+'</div>';
  return h};
 var OV;
@@ -7674,21 +7678,41 @@ function val(o,id){var v=o.querySelector("#"+id);return v?String(v.value).trim()
 function today(){return flToday()}
 function fld(id,lab,val,extra){return'<label class="fcs-l" for="'+id+'">'+lab+'<input id="'+id+'" '+(extra||"")+' value="'+E(val||"")+'"></label>'}
 function newId(){return"CE"+Date.now().toString(36)+Math.floor(Math.random()*1e4)}
+function n0(x){return Math.round(+x||0).toLocaleString("en-US")}
+function phs(){var c=C();c.ph=c.ph||{};return c.ph}
+function wnum(p){var d=String(p||"").replace(/\D/g,"");if(!d)return"";if(d.indexOf("00")===0)d=d.slice(2);if(d.charAt(0)==="0")d="92"+d.slice(1);return d}
+function mstat(k){var v=new Set(FL.veh.map(function(x){return x.id})),r={inc:0,exp:0,rep:0,trips:0};
+ (db.tripv||[]).forEach(function(t){if(!v.has(t.veh)||String(t.date||"").slice(0,7)!==k)return;r.inc+=tvSum(t.inc);r.exp+=tvSum(t.exp);r.rep+=tvMaint(t);if(!t.svc)r.trips++});return r}
+function waText(e){var s=calc(),n=e.partner,tot=0,L=["*Kashaf Lasani Cargo Services*"],cm=null,hit=false;
+ s.c.ent.forEach(function(x){if(hit||x.partner!==n||x.type!=="partner")return;tot+=+x.amt||0;if(x.id===e.id)hit=true});
+ if(e.ms)Object.keys(s.c.closed).forEach(function(k){if(s.c.closed[k].at===e.date)cm=k});
+ if(e.ms&&cm){var z=s.c.closed[cm],st=mstat(cm),sh=z.shares||[];
+  L.push("Monthly profit share - "+mName(cm),"","Partner: "+n,"Your share: *Rs. "+n0(e.amt)+"*","Date: "+flFmtD(e.date),"","*"+mWord(cm)+" summary*","Trips: "+st.trips,"Earned: Rs. "+n0(st.inc),"Spent: Rs. "+n0(st.exp),"Repairs: Rs. "+n0(st.rep),"Profit: Rs. "+n0(st.inc-st.exp-st.rep),"","Cash at month end: Rs. "+n0(z.cash),"Charity: Rs. "+n0(z.charity),"Shared equally between the 3 partners:");
+  PN.forEach(function(x,i){L.push("- "+x+": Rs. "+n0(sh[i]))})}
+ else{L.push("Cash sent to partner","","Partner: "+n,"Amount: *Rs. "+n0(e.amt)+"*","Date: "+flFmtD(e.date));if(e.note)L.push("Note: "+e.note)}
+ L.push("","Total received by you since "+mName(s.c.start)+": *Rs. "+n0(tot)+"*","","Thank you.");return L.join("\n")}
+var WAL=[];
+function waModal(list,title){WAL=list;
+ modal(title,'<p class="hint">The message has all the details. Save a number once and it fills in next time. With no number, WhatsApp lets you choose the contact.</p>'+list.map(function(e,i){return'<div class="fcs-wa"><b>'+E(e.partner)+' · Rs. '+n0(e.amt)+'</b><input id="fcWp'+i+'" inputmode="tel" placeholder="WhatsApp number, e.g. 0300 1234567" value="'+E(phs()[e.partner]||"")+'" aria-label="WhatsApp number of '+E(e.partner)+'"><button type="button" class="btn wa sm" data-fcswa="'+i+'">Send on WhatsApp</button></div>'}).join(""),"Done",function(){shut()})}
+document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.target.closest("[data-fcswa]");if(!b||!OV)return;var e=WAL[+b.dataset.fcswa];if(!e)return;
+ var inp=OV.querySelector("#fcWp"+b.dataset.fcswa),v=inp?inp.value.trim():"";if(v!==(phs()[e.partner]||"")){phs()[e.partner]=v;try{save()}catch(x){}}
+ window.open("https://wa.me/"+wnum(v)+"?text="+encodeURIComponent(waText(e)),"_blank","noopener")});
 function entForm(type,title){var s=calc();var pick=type==="partner"?'<label class="fcs-l" for="fcP">Partner<select id="fcP">'+PN.map(function(n){return"<option>"+E(n)+"</option>"}).join("")+'</select></label>':"";
  modal(title,'<p class="hint">Cash in hand now: '+tvM(s.cash)+'</p>'+pick+fld("fcD","Date",today(),'type="date"')+fld("fcA","Amount (Rs.)","",'inputmode="decimal" placeholder="0"')+fld("fcN",type==="charity"?"Given to / note":"Note (optional)",""),"Save",function(o){
   var a=num(o,"fcA"),d=val(o,"fcD")||today(),c=calc();if(!(a>0))return"Enter an amount.";if(a>c.cash)return"Not enough cash in hand ("+tvM(c.cash)+").";
-  var e={id:newId(),date:d,type:type,amt:a,note:val(o,"fcN")};if(type==="partner")e.partner=val(o,"fcP");C().ent.push(e);done("Saved")})}
+  var e={id:newId(),date:d,type:type,amt:a,note:val(o,"fcN")};if(type==="partner")e.partner=val(o,"fcP");C().ent.push(e);done("Saved");if(type==="partner")setTimeout(function(){waModal([e],"Send details on WhatsApp")},80)})}
 function closeForm(m){var s=calc(),cash=s.cash;
  modal("Close "+mName(m),'<p style="margin:0 0 6px">Cash in hand: <b>'+tvM(cash)+'</b></p>'+fld("fcC","Charity from this cash (Rs.)","0",'inputmode="decimal"')+'<div id="fcSh" class="fcs-sh"></div><p class="hint">What is left is shared equally between the three partners and shown as sent to each. After closing, the entries of this month are locked.</p>',"Close "+mWord(m),function(o){
-  var ch=num(o,"fcC"),c=calc();if(ch>c.cash)return"Charity is more than the cash in hand.";var rem=c.cash-ch,b=Math.floor(rem/3),sh=[b,b,rem-2*b],d=today(),L=c.c;
+  var ch=num(o,"fcC"),c=calc();if(ch>c.cash)return"Charity is more than the cash in hand.";var rem=c.cash-ch,b=Math.floor(rem/3),sh=[b,b,rem-2*b],d=today(),L=c.c,se=[];
   if(ch>0)L.ent.push({id:newId(),date:d,type:"charity",amt:ch,note:"",ms:1});
-  PN.forEach(function(n,i){if(sh[i]>0)L.ent.push({id:newId(),date:d,type:"partner",partner:n,amt:sh[i],note:"",ms:1})});
-  L.ent.forEach(function(e){if(String(e.date).slice(0,7)<=m)e.lk=1});L.closed[m]={at:d,cash:c.cash,charity:ch,shares:sh};done(mWord(m)+" closed")});
+  PN.forEach(function(n,i){if(sh[i]>0){var ne={id:newId(),date:d,type:"partner",partner:n,amt:sh[i],note:"",ms:1};L.ent.push(ne);se.push(ne)}});
+  L.ent.forEach(function(e){if(String(e.date).slice(0,7)<=m)e.lk=1});L.closed[m]={at:d,cash:c.cash,charity:ch,shares:sh};done(mWord(m)+" closed");if(se.length)setTimeout(function(){waModal(se,"Send month-end details on WhatsApp")},80)});
  var up=function(){var c=calc(),ch=num(OV,"fcC"),rem=Math.max(0,c.cash-ch),b=Math.floor(rem/3),sh=[b,b,rem-2*b];OV.querySelector("#fcSh").innerHTML='<div class="fcs-sr"><span>Left to share</span><b>'+tvM(rem)+'</b></div>'+PN.map(function(n,i){return'<div class="fcs-sr"><span>'+E(n)+'</span><b>'+tvM(sh[i])+'</b></div>'}).join("")};
  OV.addEventListener("input",up);up()}
 document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.target.closest("[data-fcs]");if(!b)return;if(typeof can!=="function"||!can("admin"))return;ev.preventDefault();var a=b.dataset.fcs;
  if(a==="bank")entForm("bank","Deposit in bank");else if(a==="partner")entForm("partner","Send to partner");else if(a==="charity")entForm("charity","Charity");
  else if(a==="close")closeForm(b.dataset.m);
+ else if(a==="wa"){var we=C().ent.filter(function(e){return e.id===b.dataset.id})[0];if(we)waModal([we],"Send details on WhatsApp")}
  else if(a==="toggle"){window.__fcsOpen=!window.__fcsOpen;if(typeof renderPanel==="function")renderPanel()}
  else if(a==="more"){window.__fcsAll=!window.__fcsAll;if(typeof renderPanel==="function")renderPanel()}
  else if(a==="open")modal("Opening cash",'<p class="hint">Cash already in hand when the ledger starts ('+E(mName(C().start))+').</p>'+fld("fcO","Amount (Rs.)",String(C().open||0),'inputmode="decimal"'),"Save",function(o){C().open=num(o,"fcO");done("Saved")});
@@ -7723,13 +7747,14 @@ html.fleet-app .mr-bar{display:flex;justify-content:flex-end;gap:8px;margin:10px
 .mr-tb tr.mr-r:hover td{background:#fbf8f3}
 .mr-tb td.p{font-weight:700;color:var(--fl-maroon,#821B20)}
 .mr-tb tr.mr-t td{background:#fbf6ee;font-weight:700;border-top:2px solid var(--fl-maroon,#821B20)}
-.mr-tb tr.mr-d td{background:#fcfaf6;text-align:left;font-size:13px;padding:8px 14px}
-.mr-tb tr.mr-d table{min-width:0;font-size:13px}
-.mr-tb tr.mr-d td.n{text-align:right}
+.mr-tb tr.mr-d td{background:#fcfaf6;font-size:13px;padding:7px 10px;color:var(--fl-mut,#6F665F)}
+.mr-tb tr.mr-d td:first-child{padding-left:30px;color:var(--fl-ink,#26211E)}
+.mr-tb tr.mr-d td.pt{font-weight:600;color:var(--fl-ink,#26211E)}
+.mr-tb tr.mr-d.mr-hid{display:none}
 .mr-note{font-size:12px;color:var(--fl-mut,#6F665F);margin:10px 0 0}
 .mr-ph{display:none}
 @media (max-width:700px){.mr-sum{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media print{body.mr-printing>*:not(.mr-ov){display:none!important}body.mr-printing .mr-ov{position:static!important;background:#fff!important;padding:0!important;overflow:visible!important}body.mr-printing .mr-bx{max-width:none!important;padding:0!important;background:#fff!important}body.mr-printing .mr-act,body.mr-printing .mr-noprint{display:none!important}body.mr-printing .mr-ph{display:block!important;margin:0 0 8px}body.mr-printing .mr-sum{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+@media print{body.mr-printing>*:not(.mr-ov){display:none!important}body.mr-printing .mr-ov{position:static!important;background:#fff!important;padding:0!important;overflow:visible!important}body.mr-printing .mr-bx{max-width:none!important;padding:0!important;background:#fff!important}body.mr-printing .mr-act,body.mr-printing .mr-noprint{display:none!important}body.mr-printing .mr-ph{display:block!important;margin:0 0 8px}body.mr-printing .mr-sum{-webkit-print-color-adjust:exact;print-color-adjust:exact}body.mr-printing .mr-tb tr.mr-d.mr-hid{display:table-row!important}body.mr-printing .mr-tb tr.mr-d td{-webkit-print-color-adjust:exact;print-color-adjust:exact}body.mr-printing .mr-tb tr.mr-r,body.mr-printing .mr-tb tr.mr-d{page-break-inside:avoid}}
 </style>
 <script id="klc-mr">
 /* 30 Nov: Monthly Report for all vehicles (Fleet Dashboard button). Reads vouchers only. Freezes a snapshot when a month is closed (db.mrep). */
@@ -7763,7 +7788,7 @@ function snap(){try{if(typeof FL!=="object"||!FL.loaded||!db.cash||!db.cash.clos
 var _s=window.save;if(typeof _s==="function")window.save=function(){snap();return _s.apply(this,arguments)};
 function view(m){var f=frozen(m);return f?{rows:f.rows,tot:f.tot,fz:f.at}:Object.assign(build(m),{fz:null})}
 function csv(m){var v=view(m),L=[["Vehicle","Details","Trips","Earned","Spent","Repairs","Profit"]];
- v.rows.forEach(function(r){L.push([r.reg,r.sub,r.trips,r.inc,r.exp,r.rep,r.p])});L.push(["Total","",v.tot.trips,v.tot.inc,v.tot.exp,v.tot.rep,v.tot.p]);
+ v.rows.forEach(function(r){L.push([r.reg,r.sub,r.trips,r.inc,r.exp,r.rep,r.p]);(r.list||[]).forEach(function(x){L.push(["","  "+(typeof flFmtD==="function"?flFmtD(x.d):x.d)+" - "+(x.t?x.f+" to "+x.t:x.f),"",x.i,x.x,x.k,x.i-x.x-x.k])})});L.push(["Total","",v.tot.trips,v.tot.inc,v.tot.exp,v.tot.rep,v.tot.p]);
  var s="﻿"+L.map(function(a){return a.map(function(c){c=String(c==null?"":c);return/[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(",")}).join("\r\n");
  var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([s],{type:"text/csv;charset=utf-8"}));a.download="KLC-Monthly-Report-"+m+".csv";document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)}
 function draw(){if(!OV)return;var ms=monthsList(),m=SEL||ms[ms.length-1],i=ms.indexOf(m),v=view(m),T=v.tot,cl=isClosed(m),nx=nextToClose(),adm=typeof can==="function"&&can("admin");
@@ -7776,11 +7801,12 @@ function draw(){if(!OV)return;var ms=monthsList(),m=SEL||ms[ms.length-1],i=ms.in
  h+='<div class="mr-sum"><div class="big"><small>PROFIT</small><b>Rs. '+n0(T.p)+'</b></div><div><small>EARNED</small><b>Rs. '+n0(T.inc)+'</b></div><div><small>SPENT</small><b>Rs. '+n0(T.exp)+'</b></div><div><small>REPAIRS · TRIPS</small><b>Rs. '+n0(T.rep)+' · '+T.trips+'</b></div></div>';
  h+='<div class="mr-tb"><table><thead><tr><th>Vehicle</th><th>Trips</th><th>Earned</th><th>Spent</th><th>Repairs</th><th>Profit</th></tr></thead><tbody>';
  if(!v.rows.length)h+='<tr><td colspan="6" style="text-align:center;padding:24px">No trips or expenses in this month.</td></tr>';
- v.rows.forEach(function(r){var op=OPEN[m+"|"+r.id];
+ v.rows.forEach(function(r){var op=OPEN[m+"|"+r.id]!==false;
   h+='<tr class="mr-r" data-mr="row" data-v="'+E(r.id)+'" tabindex="0" aria-expanded="'+(op?"true":"false")+'"><td><b>'+E(r.reg)+'</b><small>'+E(r.sub)+'</small></td><td>'+r.trips+'</td><td>'+n0(r.inc)+'</td><td>'+n0(r.exp)+'</td><td>'+n0(r.rep)+'</td><td class="p">Rs. '+n0(r.p)+'</td></tr>';
-  if(op){h+='<tr class="mr-d"><td colspan="6"><table><tbody>'+(r.list.length?r.list.map(function(x){return'<tr><td>'+E(flFmtD(x.d))+'</td><td>'+E(x.t?x.f+" → "+x.t:x.f)+'</td><td class="n">Earned '+n0(x.i)+'</td><td class="n">Spent '+n0(x.x)+'</td><td class="n">Repairs '+n0(x.k)+'</td><td class="n"><b>'+n0(x.i-x.x-x.k)+'</b></td></tr>'}).join(""):'<tr><td>No trips.</td></tr>')+'</tbody></table></td></tr>'}});
+  (r.list||[]).forEach(function(x,ti){var nm=x.t?(x.f+" \u2192 "+x.t):x.f;
+   h+='<tr class="mr-d'+(op?"":" mr-hid")+'"><td>'+(x.t?"Trip "+(ti+1)+" \u00b7 ":"")+E(flFmtD(x.d))+" \u00b7 "+E(nm)+'</td><td></td><td>'+n0(x.i)+'</td><td>'+n0(x.x)+'</td><td>'+n0(x.k)+'</td><td class="pt">'+n0(x.i-x.x-x.k)+'</td></tr>'})});
  h+='<tr class="mr-t"><td>Total, all vehicles</td><td>'+T.trips+'</td><td>'+n0(T.inc)+'</td><td>'+n0(T.exp)+'</td><td>'+n0(T.rep)+'</td><td>Rs. '+n0(T.p)+'</td></tr></tbody></table></div>';
- h+='<p class="mr-note mr-noprint">Press a vehicle to see its trips. Profit = earned − spent − repairs (same as the Fleet Dashboard). '+(cl?"This month is closed, so later vouchers do not change this report.":"After Close month this report is frozen.")+'</p>';
+ h+='<p class="mr-note mr-noprint">Trips are listed under each vehicle (press a vehicle to hide or show them; the printout always shows all trips). Profit = earned − spent − repairs (same as the Fleet Dashboard). '+(cl?"This month is closed, so later vouchers do not change this report.":"After Close month this report is frozen.")+'</p>';
  OV.firstChild.innerHTML=h}
 function open(){if(typeof FL!=="object"||!FL.loaded)return;shut();SEL=null;OPEN={};OV=document.createElement("div");OV.className="mr-ov";OV.innerHTML='<div class="mr-bx" role="dialog" aria-modal="true" aria-label="Monthly report"></div>';document.body.appendChild(OV);draw()}
 function shut(){if(OV){OV.remove();OV=null}document.body.classList.remove("mr-printing")}
