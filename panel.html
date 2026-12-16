@@ -8392,10 +8392,10 @@ try{tdBadge()}catch(e){}
 <script id="klc-robot">
 /* KLC robot door: the SmartCargo robot (Zia Islam's Chrome) sends parsed rows here.
    window.klcRobot.delivery(rows,{dry})  -> marks bilties Delivered (same as the Daily Delivery import)
-   window.klcRobot.challan(ch,{dry})     -> adds a Sialkot challan as In Transit + 26 h timer + station from Remarks
+   window.klcRobot.challan(ch,{dry})     -> adds a Sialkot challan as In Transit + 28 h timer + station from Remarks
    Both are safe to repeat: delivered bilties and already-updated challans are skipped. dry:true changes nothing. */
 (function(){
-  const HRS=26;
+  const HRS=28;
   const log=(kind,sum)=>{try{db.robotLog=db.robotLog||[];db.robotLog.unshift({at:new Date().toISOString(),kind,...sum});db.robotLog=db.robotLog.slice(0,60)}catch(e){console.error(e)}};
   function station(remarks){
     const R=String(remarks||""),S=db.stations||[],by=re=>S.find(x=>re.test((x.name||"")+" "+(x.place||"")));
@@ -8426,7 +8426,7 @@ try{tdBadge()}catch(e){}
     if(!o.dry){lastImpName="Robot delivery";implogAdd("delivery",(rows||[]).length,0,upd,skipped+already);log("delivery",{read:out.read,updated:upd,already,notOnSite:notFound.length});save();try{renderPanel()}catch(e){}}
     return out;
   }
-  /* timer counts from 8:30 am Karachi time: a late robot run gets that much less time (26 h from 8:30) */
+  /* timer counts from 8:30 am Karachi time: a late robot run gets that much less time (28 h from 8:30) */
   function robotDue(from){
     const t=Date.now();let base=from?new Date(from).getTime():NaN;
     if(isNaN(base)){const pk=new Date(t+5*3600000);base=Date.UTC(pk.getUTCFullYear(),pk.getUTCMonth(),pk.getUTCDate(),3,30);if(base>t)base=t}
