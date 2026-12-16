@@ -6616,37 +6616,71 @@ function staffEnter(email){
   if(!acc.active){sbSet(null);toast("This account is switched off. Ask the admin.");return false}
   staffUser=acc.user;staffOK=true;staffName=acc.name;try{sessionStorage.setItem("klc-staff-user",staffUser);localStorage.setItem("klc-staff-dev","1")}catch(err){}
   sub="";renderPanel();toast(`Signed in as ${staffName} (${roleOf(acc)?.name||"no role yet, ask the admin"})`);return true}
-/* ---- Shared online data (Supabase table klc_state) ---- */
-var syncOK=false,dbStamp=null,pushT=null,pushing=false,dirty=false;
-const SB_REST=SB_URL+"/rest/v1/klc_state";
-function initialDoc(){const d=JSON.parse(JSON.stringify(db));["bilties","breqs","clients","payments","vreqs","pending","lent","invoices"].forEach(k=>{d[k]=[]});return d}
+/* ---- Shared online data: main record (klc_state, row ST_ROW) + bilties in their own table ---- */
+var syncOK=false,dbStamp=null,pushT=null,pushing=false,dirty=false,btStamp=null,docClean="";
+const ST_TABLE="klc_state",ST_ROW="db2",BT_TABLE="klc_bilties";
+const SB_REST=SB_URL+"/rest/v1/"+ST_TABLE,BT_REST=SB_URL+"/rest/v1/"+BT_TABLE;
+window.biltyClean=new Map();
+function initialDoc(){const d=JSON.parse(JSON.stringify(db));["bilties","breqs","clients","payments","vreqs","pending","lent","invoices"].forEach(k=>{d[k]=[]});delete d.bilties;return d}
+function docOf(d){const o={};Object.keys(d).forEach(k=>{if(k!=="bilties")o[k]=d[k]});return o}
+function cleanBilties(){window.biltyClean=new Map((db.bilties||[]).filter(b=>b&&b.id!=null).map(b=>[String(b.id),JSON.stringify(b)]))}
+async function btMaxStamp(tok){const r=await fetch(BT_REST+"?select=updated_at&order=updated_at.desc&limit=1",{headers:sbH(tok)});if(!r.ok)throw new Error("bstamp");const j=await r.json();return j.length?j[0].updated_at:null}
+async function pullBilties(tok){let all=[];for(let off=0;;off+=1000){const r=await fetch(BT_REST+"?in_state=is.true&select=data&order=ord.asc,id.asc&limit=1000&offset="+off,{headers:sbH(tok)});if(!r.ok)throw new Error("bread");const j=await r.json();all=all.concat(j.map(x=>x.data));if(j.length<1000)break}return all}
 async function syncPull(quiet){
   const tok=await sbToken();if(!tok)return false;
   try{
-    const r=await fetch(SB_REST+"?id=eq.db&select=data,updated_at",{headers:sbH(tok)});if(!r.ok)throw new Error("read");
+    const bs=await btMaxStamp(tok);
+    const r=await fetch(SB_REST+"?id=eq."+ST_ROW+"&select=data,updated_at",{headers:sbH(tok)});if(!r.ok)throw new Error("read");
     const rows=await r.json();
-    if(rows.length){db=Object.assign(seed(),rows[0].data);dbStamp=rows[0].updated_at}
-    else{const doc=initialDoc();const c=await fetch(SB_REST,{method:"POST",headers:{...sbH(tok),Prefer:"return=representation"},body:JSON.stringify({id:"db",data:doc})});if(!c.ok)throw new Error("create");const cr=await c.json();db=Object.assign(seed(),doc);dbStamp=cr[0].updated_at}
-    fixStaff();syncOK=true;window.dbClean=JSON.stringify(db);fixRoles();return true
+    if(rows.length){const d=rows[0].data||{};delete d.bilties;d.bilties=await pullBilties(tok);db=Object.assign(seed(),d);dbStamp=rows[0].updated_at}
+    else throw new Error("no main record");
+    btStamp=bs;fixStaff();syncOK=true;window.dbClean=JSON.stringify(db);docClean=JSON.stringify(docOf(db));cleanBilties();fixRoles();return true
   }catch(e){if(!quiet)toast("Could not reach the online data. Check the internet.");return false}
 }
 function klcPush(){if(!syncOK)return;dirty=true;clearTimeout(pushT);pushT=setTimeout(doPush,1200)}
 let pushWarnAt=0;function pushWarn(){if(Date.now()-pushWarnAt<60000)return;pushWarnAt=Date.now();toast("Not saved online yet. Check the internet and keep this page open, KLC will keep trying.")}
 window.addEventListener("beforeunload",e=>{if(typeof dirty!=="undefined"&&(dirty||pushing)){e.preventDefault();e.returnValue=""}});
+/* save only the bilties that changed: one row each, so two people editing different bilties never clash */
+async function pushBilties(tok){
+  const ch=[],seen=new Set();
+  (db.bilties||[]).forEach(b=>{if(!b||b.id==null)return;const k=String(b.id);if(seen.has(k))return;seen.add(k);const j=JSON.stringify(b);if(window.biltyClean.get(k)!==j)ch.push({id:k,data:b,in_state:true,_j:j})});
+  window.biltyClean.forEach((j,k)=>{if(!seen.has(k))ch.push({id:k,data:JSON.parse(j),in_state:false,_j:null})});
+  for(let i=0;i<ch.length;i+=400){const part=ch.slice(i,i+400);
+    const r=await fetch(BT_REST+"?on_conflict=id",{method:"POST",headers:{...sbH(tok),Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(part.map(x=>({id:x.id,data:x.data,in_state:x.in_state})))});
+    if(!r.ok)throw new Error("bsave");
+    part.forEach(x=>{if(x.in_state)window.biltyClean.set(x.id,x._j);else window.biltyClean.delete(x.id)})}
+  return ch.length}
 async function doPush(){
   if(pushing){pushT=setTimeout(doPush,800);return}
   if(!dirty)return;const tok=await sbToken();if(!tok)return;pushing=true;dirty=false;
-  try{const r=await fetch(SB_REST+"?id=eq.db&updated_at=eq."+encodeURIComponent(dbStamp),{method:"PATCH",headers:{...sbH(tok),Prefer:"return=representation"},body:JSON.stringify({data:db})});
+  try{
+    await pushBilties(tok);
+    const doc=docOf(db),dj=JSON.stringify(doc);
+    if(dj===docClean)return;
+    const r=await fetch(SB_REST+"?id=eq."+ST_ROW+"&updated_at=eq."+encodeURIComponent(dbStamp),{method:"PATCH",headers:{...sbH(tok),Prefer:"return=representation"},body:JSON.stringify({data:doc})});
     const rows=r.ok?await r.json():null;
-    if(rows&&rows.length){dbStamp=rows[0].updated_at}
-    else if(rows){try{const mr=await fetch(SB_REST+"?id=eq.db&select=data,updated_at",{headers:sbH(tok)});const mj=mr.ok?await mr.json():null;if(!mj||!mj.length)throw new Error("x");const srv=mj[0].data||{},base=JSON.parse(window.dbClean||"{}"),mg=Object.assign(seed(),srv);let added=0;Object.keys(db).forEach(k=>{if(!Array.isArray(db[k]))return;const bi=new Set((base[k]||[]).map(x=>x&&x.id)),si=new Set((srv[k]||[]).map(x=>x&&x.id)),ad=db[k].filter(x=>x&&x.id!=null&&!bi.has(x.id)&&!si.has(x.id));if(ad.length){mg[k]=(Array.isArray(srv[k])?srv[k]:[]).concat(ad);added+=ad.length}});db=mg;dbStamp=mj[0].updated_at;window.dbClean=JSON.stringify(srv);fixStaff();if(added){dirty=true;pushT=setTimeout(doPush,300);toast("Someone else changed the data. Your "+added+" new record(s) were kept and are being saved again.")}else toast("Someone else changed the data a moment ago. Latest version loaded, please repeat your last change.");renderPanel()}catch(e){dirty=true;pushT=setTimeout(doPush,8000);pushWarn()}}
+    if(rows&&rows.length){dbStamp=rows[0].updated_at;docClean=dj}
+    else if(rows){try{const mr=await fetch(SB_REST+"?id=eq."+ST_ROW+"&select=data,updated_at",{headers:sbH(tok)});const mj=mr.ok?await mr.json():null;if(!mj||!mj.length)throw new Error("x");const srv=mj[0].data||{};delete srv.bilties;const base=JSON.parse(window.dbClean||"{}"),mg=Object.assign(seed(),srv);let added=0;Object.keys(db).forEach(k=>{if(k==="bilties"||!Array.isArray(db[k]))return;const bi=new Set((base[k]||[]).map(x=>x&&x.id)),si=new Set((srv[k]||[]).map(x=>x&&x.id)),ad=db[k].filter(x=>x&&x.id!=null&&!bi.has(x.id)&&!si.has(x.id));if(ad.length){mg[k]=(Array.isArray(srv[k])?srv[k]:[]).concat(ad);added+=ad.length}});mg.bilties=db.bilties;db=mg;dbStamp=mj[0].updated_at;docClean=JSON.stringify(srv);window.dbClean=JSON.stringify(Object.assign({},srv,{bilties:db.bilties}));fixStaff();if(added){dirty=true;pushT=setTimeout(doPush,300);toast("Someone else changed the data. Your "+added+" new record(s) were kept and are being saved again.")}else toast("Someone else changed the data a moment ago. Latest version loaded, please repeat your last change.");renderPanel()}catch(e){dirty=true;pushT=setTimeout(doPush,8000);pushWarn()}}
     else{dirty=true;pushT=setTimeout(doPush,8000);pushWarn()}
   }catch(e){dirty=true;pushT=setTimeout(doPush,8000);pushWarn()}finally{pushing=false}
 }
+/* bring in only what others changed: the main record when its stamp moves, and bilties changed since the last look */
 async function syncCheck(){
   if(!syncOK||dirty||pushing||!staffOK)return;const tok=await sbToken();if(!tok)return;
-  try{const r=await fetch(SB_REST+"?id=eq.db&select=updated_at",{headers:sbH(tok)});if(!r.ok)return;const rows=await r.json();
-    if(rows.length&&rows[0].updated_at!==dbStamp&&!dirty&&!pushing&&await syncPull(true)&&curView==="panel")renderPanel()}catch(e){}
+  try{let changed=false;
+    const r=await fetch(SB_REST+"?id=eq."+ST_ROW+"&select=updated_at",{headers:sbH(tok)});if(!r.ok)return;const rows=await r.json();
+    if(rows.length&&rows[0].updated_at!==dbStamp){const mr=await fetch(SB_REST+"?id=eq."+ST_ROW+"&select=data,updated_at",{headers:sbH(tok)});const mj=mr.ok?await mr.json():null;
+      if(mj&&mj.length&&!dirty&&!pushing){const d=mj[0].data||{};delete d.bilties;d.bilties=db.bilties;db=Object.assign(seed(),d);dbStamp=mj[0].updated_at;docClean=JSON.stringify(docOf(db));fixStaff();changed=true}}
+    const since=btStamp?new Date(new Date(btStamp).getTime()-15000).toISOString():"1970-01-01T00:00:00Z";
+    const br=await fetch(BT_REST+"?updated_at=gt."+encodeURIComponent(since)+"&select=id,data,in_state,updated_at&order=ord.asc,id.asc&limit=1000",{headers:sbH(tok)});
+    if(br.ok&&!dirty&&!pushing){const bl=await br.json();
+      if(bl.length>=1000){if(await syncPull(true)&&curView==="panel")renderPanel();return}
+      if(bl.length){const pos=new Map();db.bilties.forEach((b,i)=>{if(b&&b.id!=null)pos.set(String(b.id),i)});let drop=new Set();
+        bl.forEach(x=>{const j=JSON.stringify(x.data);if(x.in_state){if(window.biltyClean.get(x.id)!==j){const i=pos.get(x.id);if(i==null){db.bilties.push(x.data);pos.set(x.id,db.bilties.length-1)}else db.bilties[i]=x.data;window.biltyClean.set(x.id,j);changed=true}}else if(pos.has(x.id)){drop.add(x.id);window.biltyClean.delete(x.id);changed=true}
+          if(!btStamp||x.updated_at>btStamp)btStamp=x.updated_at});
+        if(drop.size)db.bilties=db.bilties.filter(b=>!(b&&drop.has(String(b.id))))}}
+    if(changed){window.dbClean=JSON.stringify(db);if(curView==="panel")renderPanel()}
+  }catch(e){}
 }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncCheck()});
 setInterval(()=>{const a=document.activeElement;if(curView==="panel"&&!(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)))syncCheck()},45000);
