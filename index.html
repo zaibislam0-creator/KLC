@@ -2462,7 +2462,7 @@ body:has(#v-track.resonly:not([hidden])) .footer,body:has(#v-track.resonly:not([
     <form class="panel f" id="acctForm" hidden>
       <h2>New company account</h2>
       <p class="hint" style="margin:0">This account gets company rates. Use the customer's SmartCargo credit code so the ledger matches SmartCargo.</p>
-      <label>SmartCargo customer code<input id="acCode" inputmode="numeric" placeholder="e.g. 00000196" autocomplete="off"></label>
+      <label>SmartCargo customer code<input id="acCode" inputmode="numeric" placeholder="SmartCargo customer code" autocomplete="off"></label>
       <p class="hint" style="margin:-6px 0 0">Leave empty only for a customer who is not in SmartCargo. A KLC code like KLC-C03 is then made.</p>
       <label>Company name<input id="acName" required></label>
       <label>Registered mobile<input id="acPhone" required inputmode="tel" placeholder="03xx-xxxxxxx"></label>
@@ -4940,7 +4940,7 @@ function pAcct(){
     eb.innerHTML=ec?`<div class="panel f"><div class="card-head"><h2>Edit account ${esc(ec.code)}</h2><button class="btn ghost sm" type="button" data-aecancel="1">Close</button></div>
       <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">${dpHTML(ec)}<div class="inline-actions"><button class="btn ghost sm" type="button" data-dpset="${esc(ec.code)}">${ec.dp?"Change photo":"Add photo"}</button>${ec.dp?`<button class="btn ghost sm" type="button" data-dpadj="${esc(ec.code)}">Adjust photo</button><button class="btn ghost sm" type="button" data-dprm="${esc(ec.code)}">Remove photo</button>`:""}</div></div>
       <div class="row2"><label>SmartCargo account code<input id="aeCode" value="${esc(ec.code)}" autocomplete="off"></label><label>Company name<input id="aeName" value="${esc(ec.name)}" autocomplete="off"></label><label>Registered mobile<input id="aePhone" inputmode="tel" value="${esc(fmtPhone(ec.phone))}" autocomplete="off"></label></div>
-      <p class="hint" style="margin:0">The code must be the same as the account code in SmartCargo (for example 03010195), otherwise the ledger and invoices will not show for this customer. If you change it, tell the customer the new code. A new PIN can be made from the list.</p>
+      <p class="hint" style="margin:0">The code must be the same as the account code in SmartCargo (the code from SmartCargo), otherwise the ledger and invoices will not show for this customer. If you change it, tell the customer the new code. A new PIN can be made from the list.</p>
       <div class="inline-actions"><button class="btn" type="button" data-aesave="${esc(ec.code)}">Save changes</button><button class="btn ghost" type="button" data-aecancel="1">Cancel</button></div></div>`:""}
   const c=clientOf(ledgerCode),box=$("#ledgerBox");
   box.hidden=!c;box.innerHTML=c?ledgerHTML(c,true)+(acSec==="bilties"?staffInvHTML(c.code):""):"";payModeUI();
