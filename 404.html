@@ -1,0 +1,8 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Kashaf Lasani Cargo Services (KLC)</title><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1">
+<script>/* short addresses like /book or /news open that section of the KLC site */
+(function(){var m={book:"book","book-a-bilty":"book",booking:"book",news:"news",updates:"news","port-status":"news",contact:"contact","contact-us":"contact",account:"account","my-account":"account",ledger:"account"};
+var k=location.pathname.replace(/^\/+|\/+$/g,"").toLowerCase();
+if(k==="track"||k==="tracking"){location.replace("/"+location.search);return}
+var b=/^(?:track\/|bilty\/)?([A-Za-z]{0,4}-?\d{3,12})$/.exec(k);if(b){location.replace("/?b="+encodeURIComponent(b[1]));return}
+location.replace(m[k]?"/?p="+m[k]:"/")})();</script></head>
+<body style="font-family:system-ui,sans-serif;padding:24px"><p>Opening the KLC website… <a href="/">Go to the Home page</a></p></body></html>

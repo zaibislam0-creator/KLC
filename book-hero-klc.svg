@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1264 843" width="1264" height="843" role="img" aria-labelledby="t">
+<title id="t">KLC cargo truck on the Sialkot to Karachi route</title>
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F6EEE4"/><stop offset="1" stop-color="#FAF7F1"/></linearGradient>
+<linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9A2530"/><stop offset="1" stop-color="#7A1A21"/></linearGradient>
+<linearGradient id="cab" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E0303F"/><stop offset="1" stop-color="#C21F2D"/></linearGradient>
+</defs>
+<rect width="1264" height="843" fill="url(#sky)"/>
+<circle cx="930" cy="250" r="230" fill="#861D24" opacity=".06"/>
+<circle cx="930" cy="250" r="140" fill="#861D24" opacity=".05"/>
+<!-- route line Sialkot to Karachi -->
+<path d="M300 150 C 520 120, 700 210, 820 300 S 1060 470, 1120 560" fill="none" stroke="#861D24" stroke-width="4" stroke-dasharray="2 14" stroke-linecap="round" opacity=".55"/>
+<g font-family="Georgia, 'Times New Roman', serif" fill="#861D24">
+<circle cx="300" cy="150" r="11" fill="#D92332"/><circle cx="300" cy="150" r="22" fill="none" stroke="#D92332" stroke-width="2" opacity=".5"/>
+<text x="300" y="112" text-anchor="middle" font-size="30" font-weight="700">Sialkot</text>
+<circle cx="1120" cy="560" r="11" fill="#D92332"/><circle cx="1120" cy="560" r="22" fill="none" stroke="#D92332" stroke-width="2" opacity=".5"/>
+<text x="1120" y="612" text-anchor="middle" font-size="30" font-weight="700">Karachi</text>
+</g>
+<!-- road -->
+<rect x="0" y="690" width="1264" height="153" fill="#E9DFD2"/>
+<rect x="0" y="686" width="1264" height="6" fill="#D8CBBB"/>
+<g fill="#FAF7F1"><rect x="40" y="762" width="120" height="8" rx="4"/><rect x="260" y="762" width="120" height="8" rx="4"/><rect x="480" y="762" width="120" height="8" rx="4"/><rect x="700" y="762" width="120" height="8" rx="4"/><rect x="920" y="762" width="120" height="8" rx="4"/><rect x="1140" y="762" width="120" height="8" rx="4"/></g>
+<!-- truck -->
+<g transform="translate(250 395)">
+<ellipse cx="380" cy="318" rx="420" ry="16" fill="#000" opacity=".10"/>
+<!-- cargo body (open goods body with tarpaulin) -->
+<rect x="0" y="40" width="560" height="220" rx="10" fill="url(#body)"/>
+<rect x="0" y="40" width="560" height="22" rx="10" fill="#6A161C"/>
+<g stroke="#FAF7F1" stroke-opacity=".18" stroke-width="3"><line x1="112" y1="62" x2="112" y2="258"/><line x1="224" y1="62" x2="224" y2="258"/><line x1="336" y1="62" x2="336" y2="258"/><line x1="448" y1="62" x2="448" y2="258"/></g>
+<text x="280" y="175" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="78" font-style="italic" font-weight="700" fill="#FAF7F1">KLC</text>
+<text x="280" y="218" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="20" letter-spacing="3" fill="#FAF7F1" opacity=".85">KASHAF LASANI CARGO</text>
+<!-- chassis -->
+<rect x="-6" y="258" width="770" height="20" rx="6" fill="#3B2B2B"/>
+<!-- cab -->
+<path d="M580 100 h110 q24 0 36 22 l40 74 q8 14 8 30 v52 h-194 z" fill="url(#cab)"/>
+<path d="M602 120 h84 q12 0 18 11 l32 60 h-134 z" fill="#FAF7F1" opacity=".9"/>
+<rect x="590" y="214" width="40" height="8" rx="4" fill="#FAF7F1" opacity=".7"/>
+<rect x="760" y="240" width="18" height="20" rx="4" fill="#F4C542"/>
+<!-- wheels -->
+<g><circle cx="110" cy="286" r="42" fill="#2A2121"/><circle cx="110" cy="286" r="18" fill="#C9BBAA"/>
+<circle cx="210" cy="286" r="42" fill="#2A2121"/><circle cx="210" cy="286" r="18" fill="#C9BBAA"/>
+<circle cx="450" cy="286" r="42" fill="#2A2121"/><circle cx="450" cy="286" r="18" fill="#C9BBAA"/>
+<circle cx="680" cy="286" r="42" fill="#2A2121"/><circle cx="680" cy="286" r="18" fill="#C9BBAA"/></g>
+</g>
+<!-- cartons -->
+<g transform="translate(60 590)">
+<rect x="0" y="40" width="96" height="70" rx="4" fill="#C9A27A"/><rect x="0" y="40" width="96" height="12" fill="#B48B63"/><rect x="42" y="40" width="12" height="70" fill="#E6D2B5" opacity=".7"/>
+<rect x="104" y="58" width="76" height="52" rx="4" fill="#BF9670"/><rect x="104" y="58" width="76" height="10" fill="#A97F5A"/>
+<rect x="24" y="-12" width="76" height="52" rx="4" fill="#D1AE88"/><rect x="24" y="-12" width="76" height="10" fill="#B89470"/>
+</g>
+</svg>
