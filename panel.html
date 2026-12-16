@@ -5476,7 +5476,7 @@ async function klcShim(){
 /* ---------- online inbox, chat and notifications (shared, live) ---------- */
 
 let KDB=null,KUID=null,KADMIN=false,kThreads=[],kSel=null,kSelMsgs=[],kSelUnsub=null,kTeam=[],kMyThread=null,kMyMsgs=[],kTab="cust",kThreadsInit=false,kMyInit=false;
-const myCities=()=>{const u=me();return u&&Array.isArray(u.cities)&&u.cities.length?u.cities:null};
+const myCities=()=>{const u=me();if(u&&u.role==="admin")return null;return u&&Array.isArray(u.cities)&&u.cities.length?u.cities:null};
 const kVisible=()=>{const mc=myCities();return mc?kThreads.filter(t=>mc.includes(t.city)):kThreads};
 let kCityF="";
 const kUnread=()=>kVisible().filter(t=>t.unreadKlc&&!t.done).length;
@@ -5501,7 +5501,10 @@ function kBadges(){
   const fb=$("#chatFab b");if(fb)fb.textContent=staffOn?"Chats":"Chat";
   if(staffOn){["#chatBadge"].forEach(s=>{const el=$(s);if(el){el.textContent=n||"";el.hidden=!n}})}
 }
-setTimeout(async()=>{
+/* 16 Dec: the inbox starts again once a staff member is signed in (before, staff who signed in after the page opened, or whose data loaded late, saw the inbox locked) */
+let kUnsubs=[],kStarting=false,kTries=0;
+async function kStart(){
+  if(kStarting)return;kStarting=true;
   try{
     let kdb,id,adm;
     if(window.claude&&typeof window.claude.use==="function"){const [a,user]=await Promise.all([claude.use("db"),claude.use("user")]);if(!a||!user)return;kdb=a;id=await user.id();adm=await user.canEdit()}
@@ -5509,24 +5512,27 @@ setTimeout(async()=>{
     if(!kdb||!id)return;
     KDB=kdb;KUID=id;KADMIN=adm;
     $("#chatFab").hidden=false;$$(".sidechat").forEach(b=>b.hidden=false);
-    KDB.doc("chats/"+KUID).onSnapshot(sn=>{const prev=kMyThread;kMyThread=sn.exists?sn.data():null;
+    kUnsubs.push(KDB.doc("chats/"+KUID).onSnapshot(sn=>{const prev=kMyThread;kMyThread=sn.exists?sn.data():null;
       if(kMyInit&&kMyThread&&kMyThread.unreadCust&&kMyThread.lastFrom==="klc"&&(!prev||prev.lastAt!==kMyThread.lastAt)&&$("#chatBox").hidden){toast("💬 KLC replied to your message");kBeep()}
-      kMyInit=true;kBadges();renderChat()},()=>{});
-    KDB.collection("chats/"+KUID+"/msgs").orderBy("at","desc").limit(100).onSnapshot(sn=>{kMyMsgs=sn.docs.map(d=>({id:d.id,...d.data()})).reverse();renderChat()},()=>{});
+      kMyInit=true;kBadges();renderChat()},()=>{}));
+    kUnsubs.push(KDB.collection("chats/"+KUID+"/msgs").orderBy("at","desc").limit(100).onSnapshot(sn=>{kMyMsgs=sn.docs.map(d=>({id:d.id,...d.data()})).reverse();renderChat()},()=>{}));
     if(KADMIN){
-      KDB.collection("chats").orderBy("lastAt","desc").limit(200).onSnapshot(sn=>{
+      kUnsubs.push(KDB.collection("chats").orderBy("lastAt","desc").limit(1000).onSnapshot(sn=>{
         const before=new Map(kThreads.map(t=>[t.id,t.lastAt]));
         kThreads=sn.docs.map(d=>({id:d.id,...d.data()}));
         if(kThreadsInit)kVisible().forEach(t=>{if(t.unreadKlc&&t.lastFrom==="customer"&&before.get(t.id)!==t.lastAt&&t.id!==KUID){toast("📩 New message in the KLC Inbox");kBeep()}});
         kThreadsInit=true;kBadges();if(curView==="panel"&&sub==="inbox")pInbox();if(cbMode==="staff"&&!$("#chatBox").hidden&&!cbStaffSel)renderChat();
-      },()=>{});
-      KDB.collection("klc/team/msgs").orderBy("at","desc").limit(100).onSnapshot(sn=>{const had=kTeam.length;kTeam=sn.docs.map(d=>({id:d.id,...d.data()})).reverse();
+      },()=>{}));
+      kUnsubs.push(KDB.collection("klc/team/msgs").orderBy("at","desc").limit(300).onSnapshot(sn=>{const had=kTeam.length;kTeam=sn.docs.map(d=>({id:d.id,...d.data()})).reverse();
         if(had&&kTeam.length>had){const m=kTeam[kTeam.length-1];if(m.uid!==KUID){toast("👥 New team message");kBeep()}}
-        if(curView==="panel"&&sub==="inbox")pInbox()},()=>{});
+        if(curView==="panel"&&sub==="inbox")pInbox()},()=>{}));
     }
     if(curView==="panel")renderPanel();
-  }catch(e){}
-},0);
+  }catch(e){}finally{kStarting=false}
+}
+function kRestart(){kUnsubs.forEach(f=>{try{f()}catch(e){}});kUnsubs=[];kMyThread=null;kMyMsgs=[];kMyInit=false;kThreads=[];kThreadsInit=false;kTeam=[];kStart()}
+setTimeout(kStart,0);
+setInterval(()=>{try{if(window.claude&&typeof window.claude.use==="function")return;if(KDB&&!KADMIN&&!kStarting&&kTries<30&&me()&&sbGet()){kTries++;staffOK=true;kRestart()}}catch(e){}},2000);
 
 /* customer side */
 let cbView="ask",cbDoneMsg="";
@@ -5643,7 +5649,7 @@ function inboxHook(el,title,text,c){
 /* staff side: Inbox & chat */
 function pInbox(){
   const off=$("#ibxOff"),box=$("#ibx");
-  if(!KDB||!KADMIN){off.hidden=false;box.hidden=true;off.innerHTML=!KDB?`<b>The online inbox works on the live KLC website.</b><br>Open the website from the Claude app or the shared link to see booking requests and chat with customers. In the Desktop copy, requests still arrive on WhatsApp and email.`:`<b>Only KLC editors can read the inbox.</b><br>Ask the website owner to give you Editor access in the Share menu.`;return}
+  if(!KDB||!KADMIN){off.hidden=false;box.hidden=true;off.innerHTML=!KDB?`<b>The online inbox works on the live KLC website.</b><br>Open the website from the Claude app or the shared link to see booking requests and chat with customers. In the Desktop copy, requests still arrive on WhatsApp and email.`:(me()&&can("bilty")?`<b>Opening the inbox…</b><br>If this stays for more than a minute, reload the page.`:`<b>Only signed-in KLC staff can read the inbox.</b><br>Sign in with a staff account that has bilty access.`);return}
   off.hidden=true;box.hidden=false;
   const q=($("#ibxFind").value||"").toLowerCase().trim();
   const vis=kVisible(),mc=myCities();
@@ -5663,7 +5669,7 @@ function pInbox(){
 }
 function selectThread(id){if(!kVisible().some(t=>t.id===id))return;kTab="cust";
   kSel=id;kSelMsgs=[];if(kSelUnsub){kSelUnsub();kSelUnsub=null}
-  kSelUnsub=KDB.collection("chats/"+id+"/msgs").orderBy("at","desc").limit(150).onSnapshot(sn=>{kSelMsgs=sn.docs.map(d=>({id:d.id,...d.data()})).reverse();renderConv();if(cbMode==="staff"&&cbStaffSel===id&&!$("#chatBox").hidden)renderChat()},()=>{});
+  kSelUnsub=KDB.collection("chats/"+id+"/msgs").orderBy("at","desc").limit(500).onSnapshot(sn=>{kSelMsgs=sn.docs.map(d=>({id:d.id,...d.data()})).reverse();renderConv();if(cbMode==="staff"&&cbStaffSel===id&&!$("#chatBox").hidden)renderChat()},()=>{});
   const t=kThreads.find(x=>x.id===id);if(t&&t.unreadKlc)KDB.doc("chats/"+id).update({unreadKlc:false}).catch(()=>{});
   pInbox();setTimeout(()=>{const f=$("#ibxText");f&&f.focus({preventScroll:true})},60);
 }
