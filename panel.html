@@ -2071,6 +2071,7 @@ body:has(#v-track.resonly:not([hidden])) .footer,body:has(#v-track.resonly:not([
     <label>PIN or password<input id="accPin" name="kx-ac-pw" class="nofill" type="password" required autocomplete="new-password" maxlength="64" placeholder="PIN from KLC, or your own password" readonly data-lpignore="true" data-1p-ignore data-form-type="other"></label>
     <div class="inline-actions"><button class="btn" type="submit">Open my ledger</button><button class="btn ghost" type="button" id="forgotBtn">Forgot code or PIN?</button></div>
     <p class="hint" id="accMsg" style="margin:0"></p>
+    <div class="acc-new"><button class="btn ghost" type="button" id="accReqToggle" aria-expanded="false" aria-controls="accReqBox">Don't have an account yet?<span class="car" aria-hidden="true">▾</span></button></div>
   </form>
   <div id="accView"></div>
   <div class="panel" id="accReqBox" style="max-width:640px;display:grid;gap:12px">
@@ -8697,5 +8698,26 @@ function klcUndo(msg,fn){var o=document.getElementById("klcUndo");if(o)o.remove(
 function tvLev(a,b){if(a===b)return 0;var m=a.length,n=b.length,d=[],i,j;for(i=0;i<=m;i++){d[i]=[i]}for(j=0;j<=n;j++)d[0][j]=j;for(i=1;i<=m;i++)for(j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[m][n]}
 function tvCanon(l,k){l=String(l||"").trim().replace(/\s+/g," ");if(!l)return l;var H=(typeof tvHeads==="function"?tvHeads(k):[]),key=function(x){return String(x).toLowerCase().replace(/[^a-z0-9]/g,"")},kl=key(l);var ex=H.find(function(h){return key(h)===kl||key(h)===kl+"s"||key(h)+"s"===kl});if(ex)return ex;if(kl.length>=5){var best=null,bd=9;H.forEach(function(h){var dd=tvLev(kl,key(h));if(dd<bd){bd=dd;best=h}});if(best&&bd<=2)return best}return l.charAt(0).toUpperCase()+l.slice(1)}
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-pinshow]");if(!b)return;var p=b.previousElementSibling;if(!p||!p.classList.contains("klc-pin"))return;var on=b.textContent==="Show";p.textContent=on?p.dataset.pin:"••••";b.textContent=on?"Hide":"Show"});
+</script>
+<style id="klc-acc-center">
+/* My Account: login box in the centre, request form opens from its button */
+#v-account:not([hidden])>div:first-child{max-width:640px;width:100%;margin-left:auto;margin-right:auto;text-align:center}
+#v-account>div:first-child .lede{margin-left:auto;margin-right:auto}
+#v-account>#accForm,#v-account>#accReqBox{width:100%;max-width:640px!important;margin-left:auto!important;margin-right:auto!important;box-sizing:border-box}
+:root #v-account:not([hidden]):not(:has(#accView>*)){grid-template-columns:minmax(0,1fr)}
+:root #v-account:not([hidden]):not(:has(#accView>*))>div:first-child{max-width:640px;grid-column:1/-1}
+:root #v-account:not([hidden]):not(:has(#accView>*))>#accForm,:root #v-account:not([hidden]):not(:has(#accView>*))>#accReqBox{grid-column:1/-1;grid-row:auto;max-width:640px!important;margin-left:auto!important;margin-right:auto!important}
+#v-account:not(.req-open) #accReqBox{display:none!important}
+#accReqBox{scroll-margin-top:96px}
+#accForm .acc-new{border-top:1px solid var(--line);padding-top:14px;display:flex;justify-content:center}
+#accForm .acc-new .btn{width:auto;justify-self:center;margin:0}
+#accReqToggle .car{display:inline-block;margin-left:8px;transition:transform .2s}
+#v-account.req-open #accReqToggle .car{transform:rotate(180deg)}
+@media (max-width:560px){#accForm .acc-new .btn{width:100%}}
+</style>
+<script id="klc-acc-toggle">
+(function(){var b=document.getElementById("accReqToggle"),v=document.getElementById("v-account");if(!b||!v)return;
+b.addEventListener("click",function(){var o=!v.classList.contains("req-open");v.classList.toggle("req-open",o);b.setAttribute("aria-expanded",o?"true":"false");
+if(o){var box=document.getElementById("accReqBox");setTimeout(function(){try{box.scrollIntoView({behavior:"smooth",block:"start"})}catch(e){box.scrollIntoView()}},40)}});})();
 </script>
 </body></html>
