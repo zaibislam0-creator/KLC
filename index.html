@@ -3906,7 +3906,7 @@ async function homeWayFill(code){
   const b2=$("#homeWay");if(!b2)return;
   const act=rows.filter(x=>x.b.status>=1&&x.b.status<=2).slice(0,3);
   if(!act.length){b2.innerHTML=rows.length?`Nothing on the way right now. Your latest bilties have already arrived or been delivered.`:`Tracking is not available online yet for your latest bilties.`;return}
-  b2.innerHTML=act.map(({o,b})=>{const eta=b.eta&&Date.parse(b.eta)>Date.now()?`<span class="tag">Expected in ${esc(fmtClock(b.eta).slice(0,5).replace(":","h ")+"m")}</span>`:"";
+  b2.innerHTML=act.map(({o,b})=>{const eta=b.eta&&!isNaN(Date.parse(b.eta))&&(b.status===2||Date.parse(b.eta)>Date.now())?etaMiniHTML(b.eta,b.to):"";
     return `<div class="inline-actions" style="align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:6px"><span><b class="mono">${esc(o.id)}</b> · ${esc(ordRoute(o))}<br><span class="tag port">${esc(STATUSES[b.status]||"")}</span> ${eta}</span><button class="btn ghost sm" type="button" data-ordopen="${esc(o.id)}">Track</button></div>`}).join("");
 }
 async function acctChatPrep(c){
@@ -6464,6 +6464,7 @@ function etaLineHTML(iso,to){const s=etaState(iso),c=to||"Karachi",N=etaNames(),
   if(s.k==="soon"){en="Arriving shortly";ur="بہت جلد "+cu+" پہنچ جائے گی"}
   else{const dt=s.dd+" "+N.m[s.mm];if(s.k==="today"){en="Today, "+dt;ur="آج "+cu+" پہنچ جائے گی"}else if(s.k==="tomorrow"){en="Tomorrow, "+dt;ur="کل "+cu+" پہنچ جائے گی"}else{en=dt;ur=s.dd+" "+N.u[s.mm]+" کو "+cu+" پہنچ جائے گی"}}
   return `<div class="eta-en">Expected in ${esc(c)}: <b>${esc(en)}</b></div><p class="ur eta-ur" lang="ur" dir="rtl">${esc(ur)}</p>`}
+function etaMiniHTML(iso,to){const s=etaState(iso),N=etaNames(),d=s.k==="soon"?"Arriving shortly":s.k==="today"?"Today, "+s.dd+" "+N.m[s.mm]:s.k==="tomorrow"?"Tomorrow, "+s.dd+" "+N.m[s.mm]:s.dd+" "+N.m[s.mm];return `<span class="eta-mini">Expected in ${esc(to||"Karachi")}: <b>${esc(d)}</b></span>`}
 function tickEta(){$$("[data-etaline]").forEach(e=>{const x=e.querySelector(".eta-txt");if(!x)return;const s=etaState(e.dataset.etaline),k=s.k+(s.dd||"");if(e._k===k)return;e._k=k;x.innerHTML=etaLineHTML(e.dataset.etaline,e.dataset.to)});$$("[data-eta]").forEach(e=>{const t=Date.parse(e.dataset.eta);if(t>Date.now())e.textContent=fmtClock(e.dataset.eta);else{const w=e.closest(".etabox");if(w)w.innerHTML='<div class="etalbl">Your goods are about to arrive</div>'}})}
 setInterval(tickEta,1000);
 /* auto-arrive timer: when a challan "In Transit" timer runs out, its bilties become Arrived (with the chosen station) */
@@ -7524,6 +7525,8 @@ document.querySelectorAll('#v-track .route-card').forEach(function(c){c.classLis
 .etaline .eta-en b{font-weight:700;color:#861D24;margin-left:2px}
 .etaline .eta-ur{font-size:14px;line-height:2;margin-top:2px}
 .etaline .etafog{margin-top:4px;font-size:13px;color:#5b6675}
+.eta-mini{display:inline-block;margin-left:6px;font:500 12.5px var(--body);color:var(--muted)}
+.eta-mini b{font-weight:700;color:#861D24}
 .knotice.is-fog{border-color:#c9ced6!important;background:linear-gradient(180deg,#f2f4f7,#e9ecf1)!important}
 .knotice.is-fog>b{color:#2f3a48!important}
 .knotice.is-fog .ur{display:block;font-size:14px;margin-top:2px}
