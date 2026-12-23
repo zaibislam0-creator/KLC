@@ -3202,7 +3202,7 @@ function biltyCard(b){
       <div class="cperson"><b>KLC team</b> <span class="phone">0300-6166561</span></div>
       <div class="inline-actions"><a class="btn sm wa" href="https://wa.me/923006166561?text=${waText}" target="_blank" rel="noopener">WhatsApp KLC</a><a class="btn ghost sm" href="tel:+923006166561">Call</a></div>
     </div>`;
-  const etaBox=b.status===2&&b.eta&&Date.parse(b.eta)>Date.now()?`<div class="etabox"><div class="etalbl">Expected to arrive in</div><div class="etaclock" data-eta="${esc(b.eta)}">${fmtClock(b.eta)}</div><div class="etasub">HRS : MIN : SEC</div></div>`:"";
+  const etaBox=b.status===2&&b.eta&&!isNaN(Date.parse(b.eta))?`<div class="etaline" data-etaline="${esc(b.eta)}" data-to="${esc(b.to)}"><div class="eta-txt">${etaLineHTML(b.eta,b.to)}</div><!--etafog--></div>`:"";
   const lg=(document.querySelector(".brand img")||{}).src||"";
   const thanks=b.status>=4?`<div class="bt-thanks"><div class="bt-ty">Thank you for choosing KLC.</div><p>It was our pleasure to carry your cargo safely to ${esc(b.to)}. We hope to serve you again soon.</p><small>Aap ka aitmaad hamari pehchan hai.</small></div>`:"";
   return `<article class="card bt">
@@ -6456,7 +6456,15 @@ function pImp(){
 /* customer-facing digital countdown (bilty.eta = time the timer ends) */
 function setEta(c,iso){db.bilties.forEach(b=>{if(b.challan&&b.challan.no===c.no&&b.from===c.from){if(iso)b.eta=iso;else delete b.eta}})}
 function fmtClock(iso){const s=Math.max(0,Math.floor((Date.parse(iso)-Date.now())/1000));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(x).padStart(2,"0")}
-function tickEta(){$$("[data-eta]").forEach(e=>{const t=Date.parse(e.dataset.eta);if(t>Date.now())e.textContent=fmtClock(e.dataset.eta);else{const w=e.closest(".etabox");if(w)w.innerHTML='<div class="etalbl">Your goods are about to arrive</div>'}})}
+/* arrival day line on the tracking card (Pakistan time, UTC+5) */
+function etaNames(){return{m:["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],u:["جنوری","فروری","مارچ","اپریل","مئی","جون","جولائی","اگست","ستمبر","اکتوبر","نومبر","دسمبر"],c:{Sialkot:"سیالکوٹ",Gujranwala:"گوجرانوالہ",Lahore:"لاہور",Karachi:"کراچی"}}}
+function etaPk(t){return new Date(t+18e6)}
+function etaState(iso){const t=Date.parse(iso),now=Date.now();if(!(t>now))return{k:"soon"};const d=etaPk(t),key=d.toISOString().slice(0,10);return{k:key===etaPk(now).toISOString().slice(0,10)?"today":key===etaPk(now+864e5).toISOString().slice(0,10)?"tomorrow":"date",dd:d.getUTCDate(),mm:d.getUTCMonth()}}
+function etaLineHTML(iso,to){const s=etaState(iso),c=to||"Karachi",N=etaNames(),cu=N.c[c]||c;let en,ur;
+  if(s.k==="soon"){en="Arriving shortly";ur="بہت جلد "+cu+" پہنچ جائے گی"}
+  else{const dt=s.dd+" "+N.m[s.mm];if(s.k==="today"){en="Today, "+dt;ur="آج "+cu+" پہنچ جائے گی"}else if(s.k==="tomorrow"){en="Tomorrow, "+dt;ur="کل "+cu+" پہنچ جائے گی"}else{en=dt;ur=s.dd+" "+N.u[s.mm]+" کو "+cu+" پہنچ جائے گی"}}
+  return `<div class="eta-en">Expected in ${esc(c)}: <b>${esc(en)}</b></div><p class="ur eta-ur" lang="ur" dir="rtl">${esc(ur)}</p>`}
+function tickEta(){$$("[data-etaline]").forEach(e=>{const x=e.querySelector(".eta-txt");if(!x)return;const s=etaState(e.dataset.etaline),k=s.k+(s.dd||"");if(e._k===k)return;e._k=k;x.innerHTML=etaLineHTML(e.dataset.etaline,e.dataset.to)});$$("[data-eta]").forEach(e=>{const t=Date.parse(e.dataset.eta);if(t>Date.now())e.textContent=fmtClock(e.dataset.eta);else{const w=e.closest(".etabox");if(w)w.innerHTML='<div class="etalbl">Your goods are about to arrive</div>'}})}
 setInterval(tickEta,1000);
 /* auto-arrive timer: when a challan "In Transit" timer runs out, its bilties become Arrived (with the chosen station) */
 function fmtLeft(iso){const ms=Date.parse(iso)-Date.now();if(!(ms>0))return"0m";const m=Math.ceil(ms/60000),d=Math.floor(m/1440),h=Math.floor(m%1440/60),mm=m%60;return(d?d+"d ":"")+((d||h)?h+"h ":"")+mm+"m"}
@@ -7511,7 +7519,11 @@ document.querySelectorAll('#v-track .route-card').forEach(function(c){c.classLis
 .fogbox p{margin:0;font-size:15px;line-height:1.5}
 .fogbox p.ur{font-size:15px;color:#2f3a48;line-height:2.3}
 .fogbox small{color:#5b6675;font-size:12.5px}
-.etabox .etafog{margin-top:6px;font-size:13px;color:#5b6675}
+.etaline{border-top:1px solid var(--line);padding-top:12px}
+.etaline .eta-en{font:500 14px var(--body);color:var(--muted)}
+.etaline .eta-en b{font-weight:700;color:#861D24;margin-left:2px}
+.etaline .eta-ur{font-size:14px;line-height:2;margin-top:2px}
+.etaline .etafog{margin-top:4px;font-size:13px;color:#5b6675}
 .knotice.is-fog{border-color:#c9ced6!important;background:linear-gradient(180deg,#f2f4f7,#e9ecf1)!important}
 .knotice.is-fog>b{color:#2f3a48!important}
 .knotice.is-fog .ur{display:block;font-size:14px;margin-top:2px}
@@ -7566,7 +7578,7 @@ try{
   var bc0=biltyCard;
   biltyCard=function(b){var h=bc0(b);try{
     var add="";var s=+b.status;if(UR_SAY[s])add+='<p class="ur bt-ur" lang="ur" dir="rtl">'+E(UR_SAY[s](b))+'</p>';
-    var n=fogFor(b);if(n){add+=fogHTML(n);var f=n.fog||{},hh=FOG_HRS[f.hrs];h=h.replace('<div class="etasub">HRS : MIN : SEC</div>','<div class="etasub">HRS : MIN : SEC</div><div class="etafog">Fog may make this '+(hh?E(hh[0])+' later':'later')+'.</div>')}
+    var n=fogFor(b);if(n){add+=fogHTML(n);var f=n.fog||{},hh=FOG_HRS[f.hrs];h=h.replace('<!--etafog-->','<div class="etafog">Fog may make this '+(hh?E(hh[0])+' later':'later')+'.</div>')}
     if(add)h=h.replace('<div class="route">',add+'<div class="route">');
   }catch(e){}return h};
 }catch(e){}
