@@ -3431,7 +3431,7 @@ document.addEventListener("submit",async e=>{
   const c=accClient;if(!c)return;
   msg.textContent="Saving...";
   try{const r=await fetch(SB_URL+"/rest/v1/rpc/acct_setpin",{method:"POST",headers:sbH(),body:JSON.stringify({c:c.code,ph:c.phone,pin:old,newpin:nw})});const j=r.ok?await r.json():{error:"net"};
-    if(j.ok){msg.textContent="";$("#accPinForm").hidden=true;toast("Password saved. Use it next time you sign in.");return}
+    if(j.ok){if(accKey)accKey.pin=nw;msg.textContent="";$("#accPinForm").hidden=true;toast("Password saved. Use it next time you sign in.");return}
     msg.textContent=j.error==="locked"?"Too many wrong attempts. Try again after 15 minutes.":j.error==="badpin"?"The new password needs at least 8 characters, with letters and numbers.":j.error==="net"?"Could not reach the server. Try again.":"Your current PIN or password is not correct."}catch(err){msg.textContent="Could not reach the server. Try again."}
 });
 function myInvHTML(code){
@@ -3930,7 +3930,7 @@ $("#accForm").addEventListener("submit",async e=>{
     if(d.error==="locked"){accClient=null;renderAccount();msg.textContent="Too many wrong attempts. Please try again after 15 minutes, or contact KLC on WhatsApp.";return}
     if(d.error==="net"){msg.textContent="Could not reach the server. Check your internet and try again.";return}
     if(d.error||!d.client){accClient=null;renderAccount();msg.textContent="The code, mobile number and PIN or password do not match. Check all three, or contact KLC on WhatsApp 0300-6166561.";return}
-    acctMerge(d);c=d.client}
+    acctMerge(d);c=d.client;accKey={c:code,ph,pin}}
   if(!c){accClient=null;renderAccount();msg.textContent="The code, mobile number and PIN or password do not match. Check all three, or contact KLC on WhatsApp 0300-6166561.";return}
   accClient=c;acctTab="ledger";acctOpen="";acctShow=false;msg.textContent="";renderAccount();window.scrollTo({top:0});acctChatPrep(c);
   ["#accCode","#accPhone","#accPin"].forEach(s=>{const el=$(s);if(el){el.value="";el.setAttribute("readonly","")}});
@@ -4773,10 +4773,10 @@ async function flUpload(docId,file){
   const r=await fetch(SB_URL+"/storage/v1/object/fleet-files/"+path,{method:"POST",headers:{apikey:SB_KEY,Authorization:"Bearer "+tok,"Content-Type":file.type||"application/octet-stream","x-upsert":"false"},body:file});
   if(!r.ok)throw new Error("The file could not be uploaded (error "+r.status+").");return path}
 async function flOpenFile(id){
-  const d=FL.docs.find(x=>x.id===id);if(!d||!d.file_path)return;
+  const d=FL.docs.find(x=>x.id===id);if(!d||!d.file_path)return;const w=openWait();
   try{const tok=await sbToken();if(!tok)throw new Error("Please sign in again.");
     const r=await fetch(SB_URL+"/storage/v1/object/sign/fleet-files/"+d.file_path,{method:"POST",headers:sbH(tok),body:JSON.stringify({expiresIn:300})});
-    if(!r.ok)throw new Error("Could not open the file.");const j=await r.json();window.open(SB_URL+"/storage/v1"+j.signedURL,"_blank","noopener")}catch(e){toast(e.message||"Could not open the file.")}}
+    if(!r.ok)throw new Error("Could not open the file.");const j=await r.json();openGo(w,SB_URL+"/storage/v1"+j.signedURL)}catch(e){if(w&&!w.closed)w.close();toast(e.message||"Could not open the file.")}}
 
 /* ----- saving ----- */
 async function flPostNew(table,prefix,o){for(let k=0;k<3;k++){try{return await flReq(table,{method:"POST",body:o})}catch(e){if(e.message!=="DUP_ID")throw e;const ids=await flReq(table+"?select=id")||[];o.id=flNext(ids,prefix)}}throw new Error("Could not save. Please try again.")}
@@ -6202,8 +6202,23 @@ $("#impPreview").addEventListener("click",e=>{
 
 /* ---------- SmartCargo bilty invoice import ---------- */
 let invData=null,invFile=null;
-const pdfUrl=v=>v&&v.pdf?SB_URL+"/storage/v1/object/public/bilty-pdfs/"+encodeURIComponent(v.pdf)+(v.pg?"#page="+v.pg:""):"";
-const origBtn=(v,cls)=>pdfUrl(v)?`<a class="btn ${cls||"ghost"} sm" target="_blank" rel="noopener" href="${esc(pdfUrl(v))}">📄 Original</a>`:"";
+/* original bilty PDFs are private: each opening asks the server for a link that works for one minute */
+const origBtn=(v,cls)=>v&&v.pdf?`<button class="btn ${cls||"ghost"} sm" type="button" data-origpdf="${esc(v.pdf)}" data-pg="${+v.pg||""}">📄 Original</button>`:"";
+let accKey=null;/* the customer's own sign-in, only in this page's memory, gone when the page is closed or signed out */
+function openWait(){const w=window.open("","_blank");if(w){try{w.opener=null;w.document.title="KLC";w.document.body.style.cssText="font:16px sans-serif;padding:24px";w.document.body.textContent="Opening the file…"}catch(e){}}return w}
+function openGo(w,u){if(w&&!w.closed)w.location.replace(u);else location.href=u}
+async function openOriginal(name,pg){
+  const w=openWait(),fail=m=>{if(w&&!w.closed)w.close();toast(m)};
+  try{let tok=null;
+    if(staffOK&&sbGet()){tok=await sbToken();if(!tok)return fail("Please sign in again.")}
+    else{if(!accKey)return fail("Please sign in to My Account again to open this file.");
+      const r=await fetch(SB_URL+"/rest/v1/rpc/acct_pdf",{method:"POST",headers:sbH(),body:JSON.stringify({...accKey,pdf:name})}),j=r.ok?await r.json():{error:"net"};
+      if(!j.ok)return fail(j.error==="net"?"Could not reach the server. Try again.":j.error==="locked"?"Too many wrong attempts. Please try again after 15 minutes.":"This file could not be opened. Please sign in again.")}
+    const s=await fetch(SB_URL+"/storage/v1/object/sign/bilty-pdfs/"+encodeURIComponent(name),{method:"POST",headers:sbH(tok),body:JSON.stringify({expiresIn:60})});
+    if(!s.ok)return fail("This file could not be opened. Please try again.");
+    const u=(await s.json()).signedURL;openGo(w,SB_URL+"/storage/v1"+u+(pg?"#page="+pg:""))
+  }catch(e){fail("Could not reach the server. Try again.")}}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-origpdf]");if(b)openOriginal(b.dataset.origpdf,b.dataset.pg)});
 async function uploadOriginal(f){try{const t=await sbToken();if(!t)return null;const a=new Uint8Array(12);crypto.getRandomValues(a);const nm=[...a].map(x=>x.toString(16).padStart(2,"0")).join("")+".pdf";const r=await fetch(SB_URL+"/storage/v1/object/bilty-pdfs/"+nm,{method:"POST",headers:{apikey:SB_KEY,Authorization:"Bearer "+t,"Content-Type":"application/pdf"},body:f});return r.ok?nm:null}catch(e){return null}}
 function parseInvoices(lines){
   const pages={};lines.forEach(l=>{(pages[l.page]=pages[l.page]||[]).push(l)});
@@ -6518,7 +6533,7 @@ document.addEventListener("click",e=>{
   else if(d.bookacct){const c=accClient;if(c){$("#bAcct").value=c.code;const dt=$("#bAcct").closest("details");if(dt)dt.open=true;if(!$("#bSender").value)$("#bSender").value=c.name;if(!$("#bSPhone").value)$("#bSPhone").value=fmtPhone(c.phone);show("bbook");bEstimate()}}
   else if(d.newpin){const c=clientOf(d.newpin);if(c){c.pin=genPin();delete c.pwh;save();pAcct();toast(`New PIN for ${c.code}: ${c.pin}. Send it to the customer on WhatsApp.`)}}
   else if(d.chpin){const f=$("#accPinForm");if(f){f.hidden=!f.hidden;if(!f.hidden)$("#cpOld").focus()}}
-  else if(d.acclogout){acctTab="ledger";acctOpen="";acctShow=false;if(accClient){const k=accClient.code;["bilties","payments","vreqs","lent","invoices","outstanding","clients"].forEach(x=>{db[x]=(db[x]||[]).filter(r=>(r.acct||r.code)!==k)})}accClient=null;$("#accCode").value="";$("#accPhone").value="";$("#accPin").value="";wipeDevice();location.reload();return}
+  else if(d.acclogout){acctTab="ledger";acctOpen="";acctShow=false;if(accClient){const k=accClient.code;["bilties","payments","vreqs","lent","invoices","outstanding","clients"].forEach(x=>{db[x]=(db[x]||[]).filter(r=>(r.acct||r.code)!==k)})}accClient=null;accKey=null;$("#accCode").value="";$("#accPhone").value="";$("#accPin").value="";wipeDevice();location.reload();return}
   else if(d.delin!==undefined){const r0=db.inland.rows[+d.delin];askConfirm({title:"Are you sure you want to remove this route?",body:`<p class="cfn"><b>${esc(r0?rname(r0):"")}</b></p><p>Its customer, company and cost rates are deleted.</p>`,onYes:()=>{const i=db.inland.rows.indexOf(r0);if(i>=0)db.inland.rows.splice(i,1);save();pRates()}})}
   else if(d.delsea!==undefined){const r0=db.sea.rows[+d.delsea];askConfirm({title:"Are you sure you want to remove this rate?",body:`<p class="cfn"><b>${esc(r0?(r0.p+" "+(r0.l||"")):"")}</b></p><p>This sea freight rate is deleted.</p>`,onYes:()=>{const i=db.sea.rows.indexOf(r0);if(i>=0)db.sea.rows.splice(i,1);save();pRates()}})}
   else if(d.delnews){const n0=db.news.find(n=>n.id==d.delnews);askConfirm({title:"Are you sure you want to delete this post?",body:`<p class="cfn"><b>${esc((n0&&n0.title)||"Poster")}</b></p><p>It will be removed from the News & Updates page.</p>`,onYes:()=>{db.news=db.news.filter(n=>n.id!=d.delnews);save();pNews();toast("Post deleted")}})}
