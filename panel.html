@@ -1526,7 +1526,7 @@ header.top{background:var(--white)!important;border-bottom:1px solid var(--borde
 [id^="p-"]>.panel tbody tr:nth-child(even) td{background:rgba(31,27,26,.035)}
 [id^="p-"]>.panel h2,[id^="p-"]>.panel h3{color:var(--sec,#7D1A1F)}
 </style>
-</head><body>
+<style id="klc-rep-fit">#p-reports,#p-reports>.panel{min-width:0;max-width:100%}#p-reports>.panel{grid-template-columns:minmax(0,1fr)}#p-reports #rpOut{overflow-x:auto}</style></head><body>
 <header class="top">
   <div class="bar">
     <div class="brand" data-go="track" aria-label="Kashaf Lasani Cargo Services, go to the Home page"><img data-imgkey="k1" src="https://kashaflasanicargo.com/klc-logo.webp" alt="KLC logo"><div class="wm"><div><i>KLC</i> · Kashaf Lasani Cargo Services</div><span>Bilty tracking · Booking · Ledger</span></div></div>
@@ -2789,8 +2789,8 @@ const TIER_HINT={
 const MIN_BILTY=500,PICKUP_FEE=500;
 const KEY="klc-cargo-site-v18",CITYKEY="klc-city";
 const ago=h=>new Date(Date.now()-h*3600e3).toISOString();
-const today=()=>new Date().toISOString().slice(0,10);
-const dayOff=n=>new Date(Date.now()+n*864e5).toISOString().slice(0,10);
+const today=()=>new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Karachi"});
+const dayOff=n=>new Date(Date.now()+n*864e5).toLocaleDateString("en-CA",{timeZone:"Asia/Karachi"});
 const r500=n=>Math.round(n/500)*500;
 const tierOf=(kg,m,a,b,f)=>({kg:Math.round(kg*f),mazda:r500(m*f),c20:r500(a*f),c40:r500(b*f)});
 const route=(from,to,kg,m,a,b)=>({from,to,cust:{kg,mazda:m,c20:a,c40:b},corp:tierOf(kg,m,a,b,.9),cost:tierOf(kg,m,a,b,.75)});
@@ -2864,7 +2864,7 @@ function fixStaff(){/* demo accounts and stored passwords are removed; logins li
   sessionStorage.setItem(KEY,JSON.stringify(db))}catch(e){}
 }
 fixStaff();
-function save(){let ro=false;try{ro=isRO()}catch(e){}if(ro){roRevert();return false}try{sessionStorage.setItem(KEY,JSON.stringify(db))}catch(e){}if(typeof klcPush==="function")klcPush();return true}
+function save(){if(typeof syncOK!=="undefined"&&!syncOK&&staffOK&&sbGet()){window._roHold=0;toast("Still loading the online data. Wait a moment and do it again.");window._roHold=Date.now()+2500;return false}let ro=false;try{ro=isRO()}catch(e){}if(ro){roRevert();return false}try{sessionStorage.setItem(KEY,JSON.stringify(db))}catch(e){}if(typeof klcPush==="function")klcPush();return true}
 function roRevert(){try{if(window.dbClean)db=Object.assign(seed(),JSON.parse(window.dbClean))}catch(e){}window._roHold=Date.now()+2500;try{toast("Read only: your role cannot save changes")}catch(e){}if(!window._roRend){window._roRend=1;setTimeout(()=>{window._roRend=0;try{if(curView==="panel")renderPanel()}catch(e){}},0)}}
 let city="";try{city=localStorage.getItem(CITYKEY)||""}catch(e){}
 
@@ -3941,7 +3941,7 @@ function renderRates(){
   const tier=rateAcct?"corp":"cust";
   // alert bar
   const alerts=db.news.filter(n=>(!n.exp||n.exp>Date.now())&&n.top&&Date.now()-new Date(n.date)<3*864e5).sort((a,b)=>b.date.localeCompare(a.date));
-  $("#alertBar").innerHTML=alerts.map(n=>`<div class="alertbar" role="alert"><b>⚠️ ${esc(n.title||"KLC notice")}</b>${n.body?`<span>${esc(n.body)}</span>`:""}${n.img&&/^data:image\//.test(n.img)?`<img src="${n.img}" alt="Poster" data-nwzoom="1">`:""}<span class="when">${fmt(n.date)}</span></div>`).join("");
+  $("#alertBar").innerHTML=alerts.map(n=>`<div class="alertbar" role="alert"><b>⚠️ ${esc(n.title||"KLC notice")}</b>${n.body?`<span>${esc(n.body)}</span>`:""}${n.img&&/^data:image\//.test(n.img)?`<img src="${esc(n.img)}" alt="Poster" data-nwzoom="1">`:""}<span class="when">${fmt(n.date)}</span></div>`).join("");
   // ports
   const P=db.ports||[];
   $("#portUpd").textContent=db.portsUpdated?"Updated: "+fmt(db.portsUpdated):"";
@@ -3958,7 +3958,7 @@ function renderRates(){
     <div class="vdates"><div><span>Cut-off</span><b>${dshort(v.cut)}</b></div><div><span>ETA</span><b>${dshort(v.eta)}</b></div><div><span>ETD</span><b>${dshort(v.etd)}</b></div></div></article>`).join(""):`<p class="empty">No upcoming vessels listed.</p>`;
 }
 const TAGC={promo:"port",alert:"alert",line:"line",port:"port",vessel:"vessel",local:"local"};
-const newsItem=(n,del)=>`<article${n.tag==="alert"?' class="is-alert"':""}><div class="inline-actions" style="align-items:center"><span class="tag ${TAGC[n.tag]||""}">${esc(TAGN[n.tag]||n.tag)}</span>${n.city?`<span class="tag">${esc(n.city)}</span>`:""}<span class="when">${fmt(n.date)}</span>${del&&n.exp?`<span class="when">Auto-deletes ${fmt(new Date(n.exp).toISOString())}</span>`:""}${del?`<button class="btn ghost sm" data-delnews="${n.id}" style="margin-left:auto">Remove</button>`:""}</div>${n.title?`<h3>${esc(n.title)}</h3>`:""}${n.body?`<p>${esc(n.body)}</p>`:""}${n.img&&/^data:image\//.test(n.img)?`<img class="nwimg" src="${n.img}" alt="${esc(n.title||"KLC poster")}" data-nwzoom="1">`:""}</article>`;
+const newsItem=(n,del)=>`<article${n.tag==="alert"?' class="is-alert"':""}><div class="inline-actions" style="align-items:center"><span class="tag ${TAGC[n.tag]||""}">${esc(TAGN[n.tag]||n.tag)}</span>${n.city?`<span class="tag">${esc(n.city)}</span>`:""}<span class="when">${fmt(n.date)}</span>${del&&n.exp?`<span class="when">Auto-deletes ${fmt(new Date(n.exp).toISOString())}</span>`:""}${del?`<button class="btn ghost sm" data-delnews="${n.id}" style="margin-left:auto">Remove</button>`:""}</div>${n.title?`<h3>${esc(n.title)}</h3>`:""}${n.body?`<p>${esc(n.body)}</p>`:""}${n.img&&/^data:image\//.test(n.img)?`<img class="nwimg" src="${esc(n.img)}" alt="${esc(n.title||"KLC poster")}" data-nwzoom="1">`:""}</article>`;
 $$("#newsFilter .chipbtn").forEach(b=>b.addEventListener("click",()=>{newsF=b.dataset.f;pressGroup("#newsFilter",b);renderRates()}));
 /* ---------- KLC panel ---------- */
 const SUBS=["today","inbox","imp","bilty","news","dir","partners","rates","acct","xchk","reports","fleetdash","fleetveh","fleetdrv","fleetdoc","admin"];
@@ -4145,7 +4145,7 @@ function pFleetVeh(){
   `<div class="panel"><div class="fl-tb"><input id="flQ" data-flq="veh" placeholder="Search registration, name or ID" value="${esc(FL.q.veh)}" aria-label="Search vehicles">${flSelF("flSt",[["all","All active"],...Object.entries(FL_VST),["archived","Archived"]],FL.st)}</div>
   <div class="tbl-wrap"><table><thead><tr><th>ID</th><th>Registration</th><th>Vehicle</th><th>Ownership</th><th class="num">Odometer</th><th>Drivers</th><th class="num">Trips</th><th>Documents</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(v=>{
     const dr=FL.vd.filter(a=>a.vehicle_id===v.id&&!a.to_date).map(a=>flDLabel(a.driver_id));
-    const ds=FL.docs.filter(d=>d.vehicle_id===v.id&&d.status==="current"&&d.expiry_date).map(d=>flBucket(d.expiry_date));
+    const ds=flItems().filter(i=>i.vid===v.id).map(i=>flBucket(i.exp));
     const worst=ds.length?ds.sort((a,b)=>a.n-b.n)[0]:null;
     return `<tr><td>${esc(v.id)}</td><td><b>${esc(v.reg_no)}</b></td><td>${esc([v.name,v.category].filter(Boolean).join(" · "))}</td><td>${v.ownership==="rented"?"Rented":"Company"}</td><td class="num">${v.odometer!=null?Number(v.odometer).toLocaleString("en-PK")+" km":"-"}</td><td>${dr.length?esc(dr.join(", ")):"-"}</td><td class="num">${(()=>{const L=tvReal((db.tripv||[]).filter(t=>t.veh===v.id)),m=flToday().slice(0,7),c=L.filter(t=>String(t.date||"").slice(0,7)===m).length;return L.length?`<b>${L.length}</b><br><small class="hint">${c} this month</small>`:"-"})()}</td><td>${worst?flBadge(worst.c,worst.t):"-"}</td><td>${flVStatusBadge(v.status)}</td>
     <td class="fl-act">${FL.ask==="v:"+v.id?`<span class="hint">${v.archived?"Restore":"Archive"} ${esc(v.reg_no)}?</span><button type="button" class="btn sm" data-fl="veh-arch-yes" data-id="${esc(v.id)}">Yes</button><button type="button" class="btn ghost sm" data-fl="ask-no">No</button>`:`<button type="button" class="btn sm" data-fl="veh-folder" data-id="${esc(v.id)}">📁 Profile</button><button type="button" class="btn ghost sm" data-fl="veh-edit" data-id="${esc(v.id)}">Edit</button><details class="fl-more"><summary aria-label="More actions">⋯</summary><div><button type="button" class="btn ghost sm" data-tv="report" data-id="${esc(v.id)}">🖨 Report</button><button type="button" class="btn ghost sm" data-fl="veh-arch" data-id="${esc(v.id)}">${v.archived?"Restore":"Archive"}</button></div></details>`}</td></tr>`}).join("")||`<tr><td colspan="10" class="hint">${FL.veh.length?"No vehicle matches.":"No vehicles yet. Press Add vehicle."}</td></tr>`}</tbody></table></div></div>`}
@@ -4764,7 +4764,7 @@ function flDocOwnerToggle(){const f=document.querySelector('[data-flform="doc"]'
 async function flUpload(docId,file){
   if(isRO())throw new Error("Read only: your role cannot upload files.");
   const tok=await sbToken();if(!tok)throw new Error("Your session ended. Please sign in again.");
-  if(file.size>10*1024*1024)throw new Error("File is too large. Keep it under 10 MB.");
+  if(!file.size)throw new Error("This file is empty.");if(file.size>10*1024*1024)throw new Error("File is too large. Keep it under 10 MB.");if(!/^(application\/pdf|image\/(jpeg|png|webp|heic|heif))$/i.test(file.type||""))throw new Error("Only PDF, JPG, PNG, WEBP or HEIC files can be saved.");
   const safe=file.name.replace(/[^A-Za-z0-9._-]/g,"_").slice(-80);const path="docs/"+docId+"/"+Date.now()+"-"+safe;
   const r=await fetch(SB_URL+"/storage/v1/object/fleet-files/"+path,{method:"POST",headers:{apikey:SB_KEY,Authorization:"Bearer "+tok,"Content-Type":file.type||"application/octet-stream","x-upsert":"false"},body:file});
   if(!r.ok)throw new Error("The file could not be uploaded (error "+r.status+").");return path}
@@ -4794,11 +4794,11 @@ async function flSaveScans(own,id,list){/* list: [type,label,file,expiry] ; uplo
   return fail?" But "+fail+" file"+(fail>1?"s":"")+" could not be uploaded, please upload "+(fail>1?"them":"it")+" in Documents.":ok?" "+ok+" file"+(ok>1?"s":"")+" saved in Documents.":""}
 async function flSaveDrv(f){
   const o=flRows(f,["full_name","father_name","cnic","cnic_issue","cnic_expiry","mobile","address","emergency_contact","licence_no","licence_authority","licence_category","licence_classes","licence_issue","licence_expiry","joined_on","employment_status","monthly_salary","daily_allowance","trip_allowance"],["monthly_salary","daily_allowance","trip_allowance"]);
-  if(!o.full_name)throw new Error("Enter the driver's full name.");o.employment_status=o.employment_status||"active";o.updated_by=me()?.user||null;
+  if(!o.full_name)throw new Error("Enter the driver's full name.");{const dg=x=>String(x||"").replace(/[^0-9a-z]/gi,"").toUpperCase(),dd=FL.drv.find(d=>(!FL.edit||d.id!==FL.edit.id)&&((dg(o.cnic)&&dg(d.cnic)===dg(o.cnic))||(dg(o.licence_no)&&dg(d.licence_no)===dg(o.licence_no))));if(dd)throw new Error("This CNIC or licence number is already saved for "+dd.full_name+(dd.archived?" (archived, restore instead)":"")+".")}o.employment_status=o.employment_status||"active";o.updated_by=me()?.user||null;
   const scanMsg=async did=>{const S=FL.drvScan||{};FL.drvScan=null;const L=[...(S.cnic||[]).map((x,i,a)=>["CNIC","CNIC"+(a.length>1?" page "+(i+1):""),x,o.cnic_expiry||null]),...(S.lic||[]).map((x,i,a)=>["Driving licence","Driving licence"+(a.length>1?" page "+(i+1):""),x,o.licence_expiry||null])];return flSaveScans("driver",did,L)};
   if(FL.edit){await flReq("fleet_drivers?id=eq."+encodeURIComponent(FL.edit.id),{method:"PATCH",body:o});flLog("update","driver",FL.edit.id,null);const sm=await scanMsg(FL.edit.id);if(sm)FL.pendingMsg="Driver saved."+sm;return}
   else{o.id=flNext(FL.drv,"D-");o.created_by=me()?.user||null;await flPostNew("fleet_drivers","D-",o);flLog("create","driver",o.id,null);{const sm=await scanMsg(o.id);if(sm)FL.pendingMsg="Driver saved."+sm}
-    const av=$("#flAsgV"),vid=av&&av.value;if(vid&&flPrimaryClash(vid,o.id,$("#flAsgR").value)){FL.pendingMsg="Driver saved. Not attached: "+flPrimaryClash(vid,o.id,$("#flAsgR").value)}else if(vid){const b={vehicle_id:vid,driver_id:o.id,role:$("#flAsgR").value,created_by:me()?.user||null},fd=$("#flAsgF").value;if(fd)b.from_date=fd;await flReq("fleet_vehicle_drivers",{method:"POST",body:b});flLog("assign","driver",o.id,{vehicle:vid})}}}
+    const av=$("#flAsgV"),vid=av&&av.value;if(vid&&flPrimaryClash(vid,o.id,$("#flAsgR").value)){FL.pendingMsg="Driver saved. Not attached: "+flPrimaryClash(vid,o.id,$("#flAsgR").value)}else if(vid){const b={vehicle_id:vid,driver_id:o.id,role:$("#flAsgR").value,created_by:me()?.user||null},fd=$("#flAsgF").value;if(fd)b.from_date=fd;try{await flReq("fleet_vehicle_drivers",{method:"POST",body:b});flLog("assign","driver",o.id,{vehicle:vid})}catch(e){FL.pendingMsg="Driver saved, but not attached to the vehicle. Open the driver and press Assign."}}}}
 async function flSaveDoc(f){
   const e=FL.edit||{},renew=!!e.renew;const ot=f.elements.owner_type.value;
   const o={owner_type:ot,vehicle_id:ot==="vehicle"?flStr(f.elements.vehicle_id.value):null,driver_id:ot==="driver"?flStr(f.elements.driver_id.value):null,doc_type:flStr(ot==="vehicle"?f.elements.doc_type_v.value:f.elements.doc_type_d.value),doc_no:flStr(f.elements.doc_no.value),authority:flStr(f.elements.authority.value),issue_date:flStr(f.elements.issue_date.value),expiry_date:flStr(f.elements.expiry_date.value),verification:f.elements.verification.value||"pending",remarks:flStr(f.elements.remarks.value),updated_by:me()?.user||null};
@@ -5444,7 +5444,7 @@ function mkShim(getTok,tid){
   const H=async(x)=>({...sbH(await getTok()),...(x||{})});
   const rpc=async(n,b)=>{const r=await fetch(SB_URL+"/rest/v1/rpc/"+n,{method:"POST",headers:sbH(),body:JSON.stringify(b)});if(!r.ok)throw new Error(n);const t=await r.text();return t?JSON.parse(t):null};
   const parentOf=p=>p.slice(0,p.lastIndexOf("/"));
-  const delay=()=>document.hidden?30000:(($("#chatBox")&&!$("#chatBox").hidden)||curView==="panel"?3000:15000);
+  const delay=()=>document.hidden?30000:(($("#chatBox")&&!$("#chatBox").hidden)||(curView==="panel"&&sub==="inbox")?3000:15000);
   const POKE=new Set(),poke=()=>setTimeout(()=>POKE.forEach(f=>f()),30);
   function poll(fetcher,cb,err){let stop=false,last=null,t=null,busy=false;
     const tick=async()=>{if(stop||busy)return;busy=true;try{const v=await fetcher(),j=JSON.stringify(v);if(j!==last){last=j;cb(v)}}catch(e){if(err)err(e)}busy=false;if(!stop){clearTimeout(t);t=setTimeout(tick,delay())}};
@@ -6654,7 +6654,8 @@ async function renderVisits(force){
 $("#visitsRefresh").addEventListener("click",()=>renderVisits(true));
 const sbGet=()=>{try{const s=JSON.parse(sessionStorage.getItem("klc-sb")||"null");if(s&&localStorage.getItem("klc-keep")==="1"){const l=JSON.parse(localStorage.getItem("klc-sb")||"null"),sub=t=>{try{return JSON.parse(atob(String(t).split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).sub}catch(e){return null}};if(l&&l.refresh_token&&sub(l.access_token)&&sub(l.access_token)===sub(s.access_token))return l}return s}catch(e){return null}};
 const sbSet=d=>{try{d?sessionStorage.setItem("klc-sb",JSON.stringify({access_token:d.access_token,refresh_token:d.refresh_token,expires_at:d.expires_at||Math.floor(Date.now()/1000)+(d.expires_in||3600)})):sessionStorage.removeItem("klc-sb")}catch(e){}try{if(!d)localStorage.removeItem("klc-sb");else if(localStorage.getItem("klc-keep")==="1")localStorage.setItem("klc-sb",sessionStorage.getItem("klc-sb"))}catch(e){}};
-async function sbToken(){const x=sbGet();if(!x)return null;if(x.expires_at-60>Date.now()/1000)return x.access_token;
+let sbRef=null;async function sbToken(){const x=sbGet();if(!x)return null;if(x.expires_at-60>Date.now()/1000)return x.access_token;return sbRef||(sbRef=sbRefresh(x).finally(()=>{sbRef=null}))}
+async function sbRefresh(x){
   try{const r=await fetch(SB_URL+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:sbH(),body:JSON.stringify({refresh_token:x.refresh_token})});if(!r.ok)return null;const d=await r.json();sbSet(d);return d.access_token}catch(e){return null}}
 async function sbRecover(email){try{const r=await fetch(SB_URL+"/auth/v1/recover?redirect_to="+encodeURIComponent(location.origin+location.pathname),{method:"POST",headers:sbH(),body:JSON.stringify({email:String(email).trim().toLowerCase()})});return r.ok}catch(e){return false}}
 function pwModal(recovery){
@@ -6715,17 +6716,41 @@ async function pushBilties(tok){
     if(!r.ok)throw new Error("bsave");
     part.forEach(x=>{if(x.in_state)window.biltyClean.set(x.id,x._j);else window.biltyClean.delete(x.id)})}
   return ch.length}
+/* three-way merge: base = last copy both sides agreed on, mine = this screen, srv = online now */
+function klcMerge(base,mine,srv,st){
+  const J=x=>JSON.stringify(x),isO=x=>x&&typeof x==="object"&&!Array.isArray(x),ids=a=>Array.isArray(a)&&a.every(x=>x&&typeof x==="object"&&x.id!=null);
+  if(J(mine)===J(base))return srv;if(J(srv)===J(base)||J(srv)===J(mine))return mine;
+  if(isO(mine)&&isO(srv)){const b=isO(base)?base:{},o={};new Set([...Object.keys(srv),...Object.keys(mine)]).forEach(k=>{const v=klcMerge(b[k],mine[k],srv[k],st);if(v!==undefined)o[k]=v});return o}
+  if(ids(mine)&&ids(srv)&&(base===undefined||ids(base))){
+    const M=a=>new Map((a||[]).map(x=>[String(x.id),x])),B=M(base),I=M(mine),out=[];
+    srv.forEach(s=>{const k=String(s.id),b=B.get(k),m=I.get(k);
+      if(!b){out.push(s);return}
+      if(!m){if(J(s)!==J(b)){out.push(s);st.clash++}return}
+      out.push(klcMerge(b,m,s,st))});
+    const have=M(srv);
+    mine.forEach(m=>{const k=String(m.id);if(!have.has(k)){if(!B.has(k))out.push(m);else if(J(m)!==J(B.get(k)))st.clash++;return}
+      if(!B.has(k)&&J(have.get(k))!==J(m)){const p=k.match(/^([A-Za-z]+-)\d+$/);if(p){const n={...m,id:nextNum(out.concat(mine),p[1],1000)};out.push(n);st.renum.push(n.id)}else st.clash++}});
+    return out}
+  st.clash++;return srv}
+/* do not redraw a section while somebody is typing in it; the new data is shown at the next redraw */
+function kTyping(){const e=document.getElementById("p-"+sub);if(!e||e.hidden)return false;return [...e.querySelectorAll("form input,form textarea,#tvForm input,#tvForm textarea,#acctEditBox input")].some(i=>i.offsetParent&&!/^(search|hidden|button|submit|checkbox|radio)$/.test(i.type)&&(i.type==="file"?i.files.length>0:i.value!==i.defaultValue))}
+function renderPanelSafe(){if(kTyping()){clearTimeout(window._kLater);window._kLater=setTimeout(renderPanelSafe,5000);return}renderPanel()}
 async function doPush(){
   if(pushing){pushT=setTimeout(doPush,800);return}
-  if(!dirty)return;const tok=await sbToken();if(!tok)return;pushing=true;dirty=false;
+  if(!dirty)return;const tok=await sbToken();if(!tok){clearTimeout(pushT);pushT=setTimeout(doPush,15000);if(Date.now()-pushWarnAt>20000){pushWarnAt=Date.now();toast("NOT SAVED: your sign-in has ended or the internet is off. Keep this page open, then sign in again in a new tab.")}return}pushing=true;dirty=false;
   try{
     await pushBilties(tok);
     const doc=docOf(db),dj=JSON.stringify(doc);
     if(dj===docClean)return;
     const r=await fetch(SB_REST+"?id=eq."+ST_ROW+"&updated_at=eq."+encodeURIComponent(dbStamp),{method:"PATCH",headers:{...sbH(tok),Prefer:"return=representation"},body:JSON.stringify({data:doc})});
     const rows=r.ok?await r.json():null;
-    if(rows&&rows.length){dbStamp=rows[0].updated_at;docClean=dj}
-    else if(rows){try{const mr=await fetch(SB_REST+"?id=eq."+ST_ROW+"&select=data,updated_at",{headers:sbH(tok)});const mj=mr.ok?await mr.json():null;if(!mj||!mj.length)throw new Error("x");const srv=mj[0].data||{};delete srv.bilties;const base=JSON.parse(window.dbClean||"{}"),mg=Object.assign(seed(),srv);let added=0;Object.keys(db).forEach(k=>{if(k==="bilties"||!Array.isArray(db[k]))return;const bi=new Set((base[k]||[]).map(x=>x&&x.id)),si=new Set((srv[k]||[]).map(x=>x&&x.id)),ad=db[k].filter(x=>x&&x.id!=null&&!bi.has(x.id)&&!si.has(x.id));if(ad.length){mg[k]=(Array.isArray(srv[k])?srv[k]:[]).concat(ad);added+=ad.length}});mg.bilties=db.bilties;db=mg;dbStamp=mj[0].updated_at;docClean=JSON.stringify(srv);window.dbClean=JSON.stringify(Object.assign({},srv,{bilties:db.bilties}));fixStaff();if(added){dirty=true;pushT=setTimeout(doPush,300);toast("Someone else changed the data. Your "+added+" new record(s) were kept and are being saved again.")}else toast("Someone else changed the data a moment ago. Latest version loaded, please repeat your last change.");renderPanel()}catch(e){dirty=true;pushT=setTimeout(doPush,8000);pushWarn()}}
+    if(rows&&rows.length){dbStamp=rows[0].updated_at;docClean=dj;window.dbClean=dj.slice(0,-1)+',"bilties":'+JSON.stringify(db.bilties)+"}"}
+    else if(rows){try{const mr=await fetch(SB_REST+"?id=eq."+ST_ROW+"&select=data,updated_at",{headers:sbH(tok)});const mj=mr.ok?await mr.json():null;if(!mj||!mj.length)throw new Error("x");
+      const srv=mj[0].data||{};delete srv.bilties;const base=JSON.parse(window.dbClean||"{}");delete base.bilties;const st={clash:0,renum:[]};
+      const mg=Object.assign(seed(),klcMerge(base,docOf(db),srv,st));mg.bilties=db.bilties;db=mg;dbStamp=mj[0].updated_at;docClean=JSON.stringify(srv);window.dbClean=JSON.stringify(Object.assign({},srv,{bilties:db.bilties}));fixStaff();
+      if(JSON.stringify(docOf(db))!==docClean){dirty=true;clearTimeout(pushT);pushT=setTimeout(doPush,300)}
+      toast(st.renum.length?"Someone else used the same number. Yours is now "+st.renum.join(", ")+".":st.clash?"Someone else changed the same record a moment ago. Please check it and repeat your last change.":"Someone else was saving too. Both changes were kept.");
+      renderPanelSafe()}catch(e){dirty=true;pushT=setTimeout(doPush,8000);pushWarn()}}
     else{dirty=true;pushT=setTimeout(doPush,8000);pushWarn()}
   }catch(e){dirty=true;pushT=setTimeout(doPush,8000);pushWarn()}finally{pushing=false}
 }
@@ -6744,7 +6769,7 @@ async function syncCheck(){
         bl.forEach(x=>{const j=JSON.stringify(x.data);if(x.in_state){if(window.biltyClean.get(x.id)!==j){const i=pos.get(x.id);if(i==null){db.bilties.push(x.data);pos.set(x.id,db.bilties.length-1)}else db.bilties[i]=x.data;window.biltyClean.set(x.id,j);changed=true}}else if(pos.has(x.id)){drop.add(x.id);window.biltyClean.delete(x.id);changed=true}
           if(!btStamp||x.updated_at>btStamp)btStamp=x.updated_at});
         if(drop.size)db.bilties=db.bilties.filter(b=>!(b&&drop.has(String(b.id))))}}
-    if(changed){window.dbClean=JSON.stringify(db);if(curView==="panel")renderPanel()}
+    if(changed){window.dbClean=JSON.stringify(db);if(curView==="panel")renderPanelSafe()}
   }catch(e){}
 }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncCheck()});
@@ -7834,13 +7859,15 @@ function entForm(type,title){var s=calc();var pick=type==="partner"?'<label clas
  modal(title,'<p class="hint">Cash in hand now: '+tvM(s.cash)+'</p>'+pick+fld("fcD","Date",today(),'type="date"')+fld("fcA","Amount (Rs.)","",'inputmode="decimal" placeholder="0"')+fld("fcN",type==="charity"?"Given to / note":"Note (optional)",""),"Save",function(o){
   var a=num(o,"fcA"),d=val(o,"fcD")||today(),c=calc();if(!(a>0))return"Enter an amount.";if(a>c.cash)return"Not enough cash in hand ("+tvM(c.cash)+").";
   var e={id:newId(),date:d,type:type,amt:a,note:val(o,"fcN")};if(type==="partner")e.partner=val(o,"fcP");C().ent.push(e);done("Saved");if(type==="partner")setTimeout(function(){waModal([e],"Send details on WhatsApp")},80)})}
-function closeForm(m){var s=calc(),cash=s.cash;
- modal("Close "+mName(m),'<p style="margin:0 0 6px">Cash in hand: <b>'+tvM(cash)+'</b></p>'+fld("fcC","Charity from this cash (Rs.)","0",'inputmode="decimal"')+'<div id="fcSh" class="fcs-sh"></div><p class="hint">What is left is shared equally between the three partners and shown as sent to each. After closing, the entries of this month are locked.</p>',"Close "+mWord(m),function(o){
-  var ch=num(o,"fcC"),c=calc();if(ch>c.cash)return"Charity is more than the cash in hand.";var rem=c.cash-ch,b=Math.floor(rem/3),sh=[b,b,rem-2*b],d=today(),L=c.c,se=[];
+/* cash that belongs to month m and the months before it: later profit is never shared early */
+function cashTo(s,m){var p=0,o=0;s.ms.forEach(function(k){if(k<=m)p+=s.P[k]});s.c.ent.forEach(function(e){if(e.ms||String(e.date).slice(0,7)<=m)o+=+e.amt||0});return Math.min(s.cash,s.c.open+p-o)}
+function closeForm(m){var s=calc(),cash=cashTo(s,m);
+ modal("Close "+mName(m),'<p style="margin:0 0 6px">Cash up to the end of '+mWord(m)+': <b>'+tvM(cash)+'</b></p>'+fld("fcC","Charity from this cash (Rs.)","0",'inputmode="decimal"')+'<div id="fcSh" class="fcs-sh"></div><p class="hint">What is left is shared equally between the three partners and shown as sent to each. After closing, the entries of this month are locked.</p>',"Close "+mWord(m),function(o){
+  var ch=num(o,"fcC"),c=calc();c.cash=cashTo(c,m);if(!(c.cash>0))return"There is no cash to share for this month.";if(ch>c.cash)return"Charity is more than the cash in hand.";var rem=c.cash-ch,b=Math.floor(rem/3),sh=[b,b,rem-2*b],d=today(),L=c.c,se=[];
   if(ch>0)L.ent.push({id:newId(),date:d,type:"charity",amt:ch,note:"",ms:1});
   PN.forEach(function(n,i){if(sh[i]>0){var ne={id:newId(),date:d,type:"partner",partner:n,amt:sh[i],note:"",ms:1};L.ent.push(ne);se.push(ne)}});
-  L.ent.forEach(function(e){if(String(e.date).slice(0,7)<=m)e.lk=1});L.closed[m]={at:d,cash:c.cash,charity:ch,shares:sh};done(mWord(m)+" closed");if(se.length)setTimeout(function(){waModal(se,"Send month-end details on WhatsApp")},80)});
- var up=function(){var c=calc(),ch=num(OV,"fcC"),rem=Math.max(0,c.cash-ch),b=Math.floor(rem/3),sh=[b,b,rem-2*b];OV.querySelector("#fcSh").innerHTML='<div class="fcs-sr"><span>Left to share</span><b>'+tvM(rem)+'</b></div>'+PN.map(function(n,i){return'<div class="fcs-sr"><span>'+E(n)+'</span><b>'+tvM(sh[i])+'</b></div>'}).join("")};
+  L.ent.forEach(function(e){if(e.ms||String(e.date).slice(0,7)<=m)e.lk=1});L.closed[m]={at:d,cash:c.cash,charity:ch,shares:sh};done(mWord(m)+" closed");if(se.length)setTimeout(function(){waModal(se,"Send month-end details on WhatsApp")},80)});
+ var up=function(){var c=calc();c.cash=cashTo(c,m);var ch=num(OV,"fcC"),rem=Math.max(0,c.cash-ch),b=Math.floor(rem/3),sh=[b,b,rem-2*b];OV.querySelector("#fcSh").innerHTML='<div class="fcs-sr"><span>Left to share</span><b>'+tvM(rem)+'</b></div>'+PN.map(function(n,i){return'<div class="fcs-sr"><span>'+E(n)+'</span><b>'+tvM(sh[i])+'</b></div>'}).join("")};
  OV.addEventListener("input",up);up()}
 document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.target.closest("[data-fcs]");if(!b)return;if(typeof can!=="function"||!can("admin"))return;ev.preventDefault();var a=b.dataset.fcs;
  if(a==="bank")entForm("bank","Deposit in bank");else if(a==="partner")entForm("partner","Send to partner");else if(a==="charity")entForm("charity","Charity");
