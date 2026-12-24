@@ -5963,17 +5963,17 @@ async function pdfLines(buf){
 }
 /* ---------- SmartCargo booking sheet: bilties that are booked get status "Booked" ---------- */
 function parseBooking(lines){
-  const all=lines.map(l=>l.text).join("\n"),per=all.match(/(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
-  const rows=[];let other=0;const seen={};
+  /* SmartCargo "Console Daily Booking Report Detail (Date-Wise)": a "Bilty Date : dd-mm-yyyy" line, then one line per bilty: bilty no, manual no, booking city, deliver city (ABBASI is printed right after the city when it is Karachi Abbasi) ... */
+  const rows=[];let other=0,cur="";const seen={};
   lines.forEach(l=>{
-    const m=l.text.match(/^(\d{6})\b/);if(!m)return;
+    const bd=l.text.match(/Bilty Date\s*:\s*(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/i);
+    if(bd){cur=`${String(bd[1]).padStart(2,"0")}/${String(bd[2]).padStart(2,"0")}/${bd[3]}`;return}
+    const m=l.text.match(/^(\d{6})\s+\S+\s+([A-Za-z]{4,})/);if(!m)return;
     if(/BOOKING CHALLAN|Customer Copy/i.test(l.text))return;
-    if(!/sialkot/i.test(l.text)){if(/[A-Za-z]{4}/.test(l.text))other++;return}
+    if(!/^sialkot$/i.test(m[2])){other++;return}
     const n=m[1];if(seen[n])return;seen[n]=1;
-    const d=l.text.match(/\b(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})\b/)||per;
-    const date=d?`${String(d[1]).padStart(2,"0")}/${String(d[2]).padStart(2,"0")}/${d[3]}`:"";
-    const to=/karachi\s+abbasi/i.test(l.text)?"Karachi Abbasi":"Karachi";
-    rows.push({id:"K-"+n.padStart(7,"0"),date,book:"Sialkot",to,line:l.text});
+    const to=/^\d{6}\s+\S+\s+SIALKOT\s+(?:KARACHI\s+)?ABBASI\b/i.test(l.text)?"Karachi Abbasi":"Karachi";
+    rows.push({id:"K-"+n.padStart(7,"0"),date:cur,book:"Sialkot",to,line:l.text});
   });
   return{rows,other};
 }
