@@ -3481,9 +3481,12 @@ function askConfirm(o){
   document.body.insertAdjacentHTML("beforeend",`<div class="olbg" id="cfBg" role="alertdialog" aria-modal="true" aria-label="${esc(o.title)}"><div class="ol cf"><div class="olh cfh"><div><h2>${esc(o.title)}</h2></div></div><div class="cfb">${o.body}</div><div class="cfa"><button type="button" class="btn ghost" data-cfno="1">No, keep it</button><button type="button" class="btn cfyes" data-cfyes="1">${esc(o.yes||"Yes, delete")}</button></div></div></div>`);
   const n=document.querySelector("#cfBg [data-cfno]");if(n)n.focus()
 }
+const oldCode=c=>(db.oldCodes||[]).find(x=>x.code===c||(/^\d+$/.test(c)&&/^\d+$/.test(x.code)&&+x.code===+c));
+const oldCodeMsg=o=>`Code ${o.code} belonged to ${o.name}, deleted on ${fmtD(o.at)}. Its old payments are kept, so this code cannot be used again.`;
 function delAccount(code){
   const c=clientOf(code);if(!c)return;
   const nl=(db.lent||[]).filter(x=>x.acct===code).length,ni=(db.invoices||[]).filter(x=>x.acct===code).length;
+  db.oldCodes=(db.oldCodes||[]).filter(x=>x.code!==code).concat({code,name:c.name,at:new Date().toISOString()});
   db.clients=db.clients.filter(x=>x.code!==code);
   db.lent=(db.lent||[]).filter(x=>x.acct!==code);db.invoices=(db.invoices||[]).filter(x=>x.acct!==code);
   db.bilties.forEach(b=>{if(b.acct===code)b.acct=""});
@@ -3979,6 +3982,7 @@ function renderPanel(){
    $$("#subtabs .chipbtn").forEach(b=>{b.hidden=!canSub(b.dataset.s)||(FLEET_APP&&!isFleetSub(b.dataset.s));b.setAttribute("aria-pressed",b.dataset.s===sub)});
    SUBS.forEach(x=>{const e=$("#p-"+x);if(e)e.hidden=x!==sub});
    const t=document.querySelector(`#subtabs [data-s="${sub}"]`);$("#kpSecI").textContent=t?.querySelector(".ti")?.textContent||"";$("#kpSecT").textContent=t?.querySelector("b")?.textContent||"";$("#kpSecD").textContent=t?.querySelector("small")?.textContent||""}
+  if(sub.startsWith("fleet")||sub==="today")try{flAutoSt()}catch(err){console.error("vehicle status",err)}
   staffName=me().name;try{runDueTimers()}catch(err){console.error("timers",err)}
   $("#whoami").textContent=`${staffName} · ${roleOf(me())?.name||"No role"}`;{const fo=$("#fleetOpen");if(fo)fo.hidden=!canSub("fleetdash")}
   $("#kpDate").textContent=new Date().toLocaleDateString("en-PK",{weekday:"short",day:"numeric",month:"short",year:"numeric"});
@@ -4778,9 +4782,15 @@ async function flOpenFile(id){
 /* ----- saving ----- */
 async function flPostNew(table,prefix,o){for(let k=0;k<3;k++){try{return await flReq(table,{method:"POST",body:o})}catch(e){if(e.message!=="DUP_ID")throw e;const ids=await flReq(table+"?select=id")||[];o.id=flNext(ids,prefix)}}throw new Error("Could not save. Please try again.")}
 const flRows=(f,names,nums,dates)=>{const o={};names.forEach(n=>{const el=f.elements[n];if(!el)return;o[n]=nums.includes(n)?flNum(el.value):flStr(el.value)});return o};
+const FL_TRIP_DAYS=3;
+function flAutoTrip(id){/* date of the newest trip if the vehicle is still out on it */
+  const t0=flToday();let last="";(db.tripv||[]).forEach(t=>{if(t.veh===id&&!t.svc){const d=String(t.date||"").slice(0,10);if(d&&d<=t0&&d>last)last=d}});
+  if(!last)return"";const n=Math.round((new Date(t0+"T00:00:00Z")-new Date(last+"T00:00:00Z"))/864e5);
+  return n<FL_TRIP_DAYS&&((db.vfree||{})[id]||"")<last?last:""}
+function flAutoSt(){(FL.veh||[]).forEach(v=>{if(v._raw===undefined)v._raw=v.status;v.status=v._raw==="available"&&!v.archived&&flAutoTrip(v.id)?"on_trip":v._raw})}
 async function flSaveVeh(f){
   const o=flRows(f,["reg_no","name","category","make","model","year","colour","chassis_no","engine_no","engine_cc","fuel_type","axle","load_tons","odometer","reg_date","ownership","status","purchase_date","purchase_price","seller","est_value","owner_name","owner_cnic","owner_phone","rent_basis","rent_amount","agreement_start","agreement_end","deposit"],["year","load_tons","odometer","purchase_price","est_value","rent_amount","deposit"]);
-  if(!o.reg_no)throw new Error("Enter the registration number.");o.reg_no=o.reg_no.toUpperCase();{const nz=x=>String(x||"").toUpperCase().replace(/[^A-Z0-9]/g,""),dv=FL.veh.find(v=>nz(v.reg_no)===nz(o.reg_no)&&(!FL.edit||v.id!==FL.edit.id));if(dv)throw new Error("This registration number already exists as "+dv.reg_no+(dv.archived?" (archived, restore it instead)":"")+".")}o.ownership=o.ownership||"company";o.status=o.status||"available";o.updated_by=me()?.user||null;
+  if(!o.reg_no)throw new Error("Enter the registration number.");o.reg_no=o.reg_no.toUpperCase();{const nz=x=>String(x||"").toUpperCase().replace(/[^A-Z0-9]/g,""),dv=FL.veh.find(v=>nz(v.reg_no)===nz(o.reg_no)&&(!FL.edit||v.id!==FL.edit.id));if(dv)throw new Error("This registration number already exists as "+dv.reg_no+(dv.archived?" (archived, restore it instead)":"")+".")}o.ownership=o.ownership||"company";o.status=o.status||"available";if(FL.edit){const at=flAutoTrip(FL.edit.id);if(at&&FL.edit._raw==="available"){if(o.status==="on_trip")o.status="available";else if(o.status==="available"){db.vfree=db.vfree||{};db.vfree[FL.edit.id]=at;save()}}}o.updated_by=me()?.user||null;
   if(o.ownership==="company"){["owner_name","owner_cnic","owner_phone","rent_basis","rent_amount","agreement_start","agreement_end","deposit"].forEach(k=>o[k]=null)}else{["purchase_date","purchase_price","seller","est_value"].forEach(k=>o[k]=null)}
   if(FL.edit){await flReq("fleet_vehicles?id=eq."+encodeURIComponent(FL.edit.id),{method:"PATCH",body:o});flLog("update","vehicle",FL.edit.id,{reg_no:o.reg_no})}
   else{o.id=flNext(FL.veh,"V-");o.created_by=me()?.user||null;await flPostNew("fleet_vehicles","V-",o);flLog("create","vehicle",o.id,{reg_no:o.reg_no})}
@@ -4936,7 +4946,7 @@ function acFiltered(){const q=acNorm(acQ);if(!q)return db.clients;return db.clie
 function acRowsRender(){
   const acList=acFiltered(),tot=db.clients.length;
   {const n=$("#acCount");if(n)n.textContent=acQ.trim()?`${acList.length} of ${tot} accounts`:`${tot} accounts`}
-  $("#acctRows").innerHTML=acList.length?acList.map(c=>{const L=ledger(c.code);return `<tr><td class="mono"><b>${esc(c.code)}</b></td><td><div style="display:flex;gap:10px;align-items:flex-start">${dpHTML(c,true)}<div>${esc(c.name)}<br><span class="phone" style="font-size:12px">${esc(fmtPhone(c.phone))}</span>${c.wa?`<br><span style="font-size:12px;color:var(--muted)">Accounts WhatsApp: <span class="phone" style="font-size:12px">${esc(fmtPhone(c.wa))}</span></span>`:""}<br><span style="font-size:12px">${c.pwh?`<b>Own password set</b>`:(c.pin?`PIN: <b class="mono klc-pin" data-pin="${esc(c.pin)}">••••</b> <button class="btn ghost sm" type="button" data-pinshow="1" style="padding:2px 8px;font-size:11px">Show</button>`:`PIN: <b class="mono">not set</b>`)} <button class="btn ghost sm" type="button" data-newpin="${esc(c.code)}" style="padding:2px 8px;font-size:11px">${c.pin||c.pwh?"New PIN":"Make PIN"}</button></span><br><span style="font-size:12px"><button class="btn ghost sm" type="button" data-dpset="${esc(c.code)}" style="padding:2px 8px;font-size:11px">${c.dp?"Change photo":"Add photo"}</button>${c.dp?` <button class="btn ghost sm" type="button" data-dprm="${esc(c.code)}" style="padding:2px 8px;font-size:11px">Remove</button>`:""}</span></div></div></td><td class="num">${rs(L.dr)}</td><td class="num">${rs(L.cr)}</td><td class="num">${balTxt(L.bal)}</td><td><button class="btn ghost sm" data-ledger="${esc(c.code)}">Ledger</button><div class="inline-actions" style="margin-top:6px;gap:6px"><button class="btn ghost sm" type="button" data-acedit="${esc(c.code)}">Edit</button><button class="btn ghost sm" type="button" data-acdel="${esc(c.code)}">Delete</button></div></td></tr>`}).join(""):`<tr><td colspan="6" class="empty">${tot?"No account matches your search.":"No company accounts yet."}</td></tr>`;
+  $("#acctRows").innerHTML=acList.length?acList.map(c=>{const L=ledger(c.code);return `<tr><td class="mono"><b>${esc(c.code)}</b></td><td><div style="display:flex;gap:10px;align-items:flex-start">${dpHTML(c,true)}<div>${esc(c.name)}<br><span class="phone" style="font-size:12px">${esc(fmtPhone(c.phone))}</span>${c.wa?`<br><span style="font-size:12px;color:var(--muted)">Accounts WhatsApp: <span class="phone" style="font-size:12px">${esc(fmtPhone(c.wa))}</span></span>`:""}<br><span style="font-size:12px">${c.pinset!==undefined?`PIN: <b>${c.pinset?"set":"not set"}</b>`:c.pwh?`<b>Own password set</b>`:(c.pin?`PIN: <b class="mono klc-pin" data-pin="${esc(c.pin)}">••••</b> <button class="btn ghost sm" type="button" data-pinshow="1" style="padding:2px 8px;font-size:11px">Show</button>`:`PIN: <b class="mono">not set</b>`)}${can("admin")||c.pinset===false?` <button class="btn ghost sm" type="button" data-newpin="${esc(c.code)}" style="padding:2px 8px;font-size:11px">${c.pin||c.pwh?"New PIN":"Make PIN"}</button>`:""}</span><br><span style="font-size:12px"><button class="btn ghost sm" type="button" data-dpset="${esc(c.code)}" style="padding:2px 8px;font-size:11px">${c.dp?"Change photo":"Add photo"}</button>${c.dp?` <button class="btn ghost sm" type="button" data-dprm="${esc(c.code)}" style="padding:2px 8px;font-size:11px">Remove</button>`:""}</span></div></div></td><td class="num">${rs(L.dr)}</td><td class="num">${rs(L.cr)}</td><td class="num">${balTxt(L.bal)}</td><td><button class="btn ghost sm" data-ledger="${esc(c.code)}">Ledger</button><div class="inline-actions" style="margin-top:6px;gap:6px"><button class="btn ghost sm" type="button" data-acedit="${esc(c.code)}">Edit</button><button class="btn ghost sm" type="button" data-acdel="${esc(c.code)}">Delete</button></div></td></tr>`}).join(""):`<tr><td colspan="6" class="empty">${tot?"No account matches your search.":"No company accounts yet."}</td></tr>`;
 }
 function pAcct(){
   acRowsRender();
@@ -4973,14 +4983,14 @@ function acctClick(e){
     const nc=($("#aeCode").value||"").trim().toUpperCase();
     if(nc&&nc!==c.code){
       if(!/^[A-Z0-9-]{3,12}$/.test(nc)){toast("The code can only have letters, numbers and a dash");return}
-      if(clientOf(nc)){toast(`Code ${nc} already has an account`);return}
+      if(clientOf(nc)){toast(`Code ${nc} already has an account`);return}{const oc=oldCode(nc);if(oc){toast(oldCodeMsg(oc));return}}
     }
     c.name=nm;c.phone=ph;if(wa)c.wa=wa;else delete c.wa;let moved="";if(nc&&nc!==c.code){const old=c.code;if(renameAcct(old,nc))moved=` Code changed from ${old} to ${nc}.`}
     save();acEditCode="";pAcct();toast("Account saved."+moved);return}
   const dl=e.target.closest("[data-acdel]");if(dl){
     const code=dl.dataset.acdel,c=clientOf(code);if(!c)return;
     const nl=(db.lent||[]).filter(x=>x.acct===code).length,ni=(db.invoices||[]).filter(x=>x.acct===code).length;
-    askConfirm({title:"Are you sure you want to delete this account?",body:`<p class="cfn"><b>${esc(c.name)}</b><br><span>Account ${esc(c.code)}</span></p><p>This will permanently remove <b>${nl} ledger entr${nl===1?"y":"ies"}</b> and <b>${ni} invoice${ni===1?"":"s"}</b> of this customer. Its bilties stay in tracking.</p><p class="cfw">This cannot be undone.</p>`,yes:"Yes, delete account",onYes:()=>delAccount(code)});return}
+    askConfirm({title:"Are you sure you want to delete this account?",body:`<p class="cfn"><b>${esc(c.name)}</b><br><span>Account ${esc(c.code)}</span></p><p>This will permanently remove <b>${nl} ledger entr${nl===1?"y":"ies"}</b> and <b>${ni} invoice${ni===1?"":"s"}</b> of this customer. Its payments are kept in the record, its bilties stay in tracking, and the code cannot be used again.</p><p class="cfw">This cannot be undone.</p>`,yes:"Yes, delete account",onYes:()=>delAccount(code)});return}
   if(e.target.closest("[data-acdelno]")){acDelAsk="";pAcct();return}
   const dy=e.target.closest("[data-acdelyes]");if(dy){delAccount(dy.dataset.acdelyes)}
 }
@@ -5030,8 +5040,8 @@ $("#acctForm").addEventListener("submit",e=>{
   let code=$("#acCode").value.trim().toUpperCase().replace(/\s/g,"");
   if(code){
     if(!/^[A-Z0-9-]{3,12}$/.test(code)){toast("The code can only have letters, numbers and a dash");return}
-    if(clientOf(code)){toast(`Code ${code} already has an account`);return}
-  }else{let n=db.clients.length+1;do{code="KLC-C"+String(n++).padStart(2,"0")}while(db.clients.some(c=>c.code===code))}
+    if(clientOf(code)){toast(`Code ${code} already has an account`);return}{const oc=oldCode(code);if(oc){toast(oldCodeMsg(oc));return}}
+  }else{let n=db.clients.length+1;do{code="KLC-C"+String(n++).padStart(2,"0")}while(db.clients.some(c=>c.code===code)||oldCode(code))}
   const pin=genPin();const nc={code,name:$("#acName").value.trim(),phone:aph,pin,src:/^\d+$/.test(code)?"SmartCargo":""};if(awa)nc.wa=awa;db.clients.push(nc);
   if(acDpData)nc.dp=acDpData;acDpData="";$("#acDpNote").textContent="";
   save();e.target.reset();acView="list";pAcct();toast(`Account ${code} created. PIN: ${pin}. Send the code and PIN to the customer on WhatsApp.`);
@@ -6130,7 +6140,7 @@ function renameAcct(oldC,newC){
   const c=(db.clients||[]).find(x=>x.code===oldC);if(!c||oldC===newC)return false;
   if((db.clients||[]).some(x=>x.code===newC))return false;
   c.code=newC;
-  ["lent","invoices","bilties","payments","vreqs"].forEach(k=>(db[k]||[]).forEach(x=>{if(x.acct===oldC)x.acct=newC}));
+  ["lent","invoices","bilties","payments","vreqs","outstanding"].forEach(k=>(db[k]||[]).forEach(x=>{if(x.acct===oldC)x.acct=newC}));if(db.remind&&db.remind[oldC]){db.remind[newC]=db.remind[oldC];delete db.remind[oldC]}
   db.lvoid=(db.lvoid||[]).map(v=>v.startsWith(oldC+"|")?newC+v.slice(oldC.length):v);
   if(ledgerCode===oldC)ledgerCode=newC;if(acEditCode===oldC)acEditCode=newC;
   return true}
@@ -6346,7 +6356,9 @@ document.addEventListener("change",e=>{if(e.target.id==="ihT"){ihType=e.target.v
 let impKind="challan",bkData=null;
 const IMPK={booking:{t:"📄 Choose booking sheet PDF",h:"Daily Booking sheet from SmartCargo, saved as PDF. Every Sialkot bilty in it is added to tracking as Booked, so customers can see that their cargo is booked. When the challan is uploaded later, it moves on by itself."},challan:{t:"📄 Choose challan PDF",h:"Booking Challan from SmartCargo, saved as PDF. The bilties in it are added to tracking."},delivery:{t:"📄 Choose delivery report PDF",h:"Daily Delivery Report PDF. It marks those bilties Delivered and shows who received them."},outstanding:{t:"📄 Choose outstanding PDF",h:"Customer Outstanding Detail report from SmartCargo (one customer or all customers). Customers see it in My Account and it stays highlighted in red until it is paid."},rcp:{t:"📄 Choose RCP PDF",h:"Payment receipt (RCP) from SmartCargo, saved as PDF. Pick the company account first (or let it match from the file): the amount is credited to that account's ledger and its balance goes down."},bilty:{t:"📄 Choose bilty PDF",h:"Bilty (customer copy) PDF. Pick the company account first: the bilties go into that account's ledger, with their details read from the file."}};
 function fillImpAcct(){const el=$("#impAcct");if(!el)return;const cur=el.value;el.innerHTML=`<option value="">Match from the ${impKind==="rcp"?"RCP":"bilty"} file (account code printed on it)</option>`+(db.clients||[]).map(c=>`<option value="${esc(c.code)}">${esc(c.name)} (${esc(c.code)})</option>`).join("");if(cur&&[...el.options].some(o=>o.value===cur))el.value=cur}
-function setImpKind(k){impKind=k;$$("[data-impkind]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.impkind===k)));const m=IMPK[k];if($("#impDropT"))$("#impDropT").textContent=m.t;if($("#impHint"))$("#impHint").textContent=m.h;if($("#impAcctWrap")){$("#impAcctWrap").hidden=k!=="bilty"&&k!=="rcp";const lb=$("#impAcctWrap").firstChild;if(lb&&lb.nodeType===3)lb.nodeValue=k==="rcp"?"Company account for this payment":"Company account for these bilties"}if(k==="bilty"||k==="rcp")fillImpAcct()}
+/* RCP needs the payment permission, Outstanding and ledger files need Company accounts */
+function impMay(k){return k==="rcp"?can("pay"):k==="outstanding"||k==="ledger"?can("acct"):true}
+function setImpKind(k){if(!impMay(k))k="challan";$$("[data-impkind]").forEach(b=>{b.hidden=!impMay(b.dataset.impkind)});impKind=k;$$("[data-impkind]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.impkind===k)));const m=IMPK[k];if($("#impDropT"))$("#impDropT").textContent=m.t;if($("#impHint"))$("#impHint").textContent=m.h;if($("#impAcctWrap")){$("#impAcctWrap").hidden=k!=="bilty"&&k!=="rcp";const lb=$("#impAcctWrap").firstChild;if(lb&&lb.nodeType===3)lb.nodeValue=k==="rcp"?"Company account for this payment":"Company account for these bilties"}if(k==="bilty"||k==="rcp")fillImpAcct()}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-impkind]");if(!b)return;setImpKind(b.dataset.impkind);impData=null;delData=null;invData=null;ledData=null;osData=null;bkData=null;$("#impPreview").innerHTML="";$("#impMsg").textContent="";$("#impFile").value=""});
 async function handleImportFile(f){
   if(!f)return;lastImpName=f.name||"";
@@ -6689,20 +6701,22 @@ const ST_TABLE="klc_state",ST_ROW="db2",BT_TABLE="klc_bilties";
 const SB_REST=SB_URL+"/rest/v1/"+ST_TABLE,BT_REST=SB_URL+"/rest/v1/"+BT_TABLE;
 window.biltyClean=new Map();
 function initialDoc(){const d=JSON.parse(JSON.stringify(db));["bilties","breqs","clients","payments","vreqs","pending","lent","invoices"].forEach(k=>{d[k]=[]});delete d.bilties;return d}
+/* the main record is read and saved through server functions that check the role of the signed-in person */
+async function klcRpc(tok,fn,body){const r=await fetch(SB_URL+"/rest/v1/rpc/"+fn,{method:"POST",headers:sbH(tok),body:JSON.stringify(body||{})});if(!r.ok)throw new Error(fn);return await r.json()}
+let klcNoStaff=false;
+async function klcPull(tok){const j=await klcRpc(tok,"klc_pull");klcNoStaff=!!(j&&j.error==="nostaff");if(!j||j.error||!j.data)throw new Error("read");return j}
 function docOf(d){const o={};Object.keys(d).forEach(k=>{if(k!=="bilties")o[k]=d[k]});return o}
 function cleanBilties(){window.biltyClean=new Map((db.bilties||[]).filter(b=>b&&b.id!=null).map(b=>[String(b.id),JSON.stringify(b)]))}
 async function btMaxStamp(tok){const r=await fetch(BT_REST+"?select=updated_at&order=updated_at.desc&limit=1",{headers:sbH(tok)});if(!r.ok)throw new Error("bstamp");const j=await r.json();return j.length?j[0].updated_at:null}
 async function pullBilties(tok){let all=[];for(let off=0;;off+=1000){const r=await fetch(BT_REST+"?in_state=is.true&select=data&order=ord.asc,id.asc&limit=1000&offset="+off,{headers:sbH(tok)});if(!r.ok)throw new Error("bread");const j=await r.json();all=all.concat(j.map(x=>x.data));if(j.length<1000)break}return all}
 async function syncPull(quiet){
-  const tok=await sbToken();if(!tok)return false;
+  const tok=await sbToken();if(!tok)return false;klcNoStaff=false;
   try{
     const bs=await btMaxStamp(tok);
-    const r=await fetch(SB_REST+"?id=eq."+ST_ROW+"&select=data,updated_at",{headers:sbH(tok)});if(!r.ok)throw new Error("read");
-    const rows=await r.json();
-    if(rows.length){const d=rows[0].data||{};delete d.bilties;d.bilties=await pullBilties(tok);db=Object.assign(seed(),d);dbStamp=rows[0].updated_at}
-    else throw new Error("no main record");
+    const j=await klcPull(tok);
+    {const d=j.data;delete d.bilties;d.bilties=await pullBilties(tok);db=Object.assign(seed(),d);dbStamp=j.updated_at}
     btStamp=bs;fixStaff();syncOK=true;window.dbClean=JSON.stringify(db);docClean=JSON.stringify(docOf(db));cleanBilties();fixRoles();return true
-  }catch(e){if(!quiet)toast("Could not reach the online data. Check the internet.");return false}
+  }catch(e){if(klcNoStaff)toast("This account is switched off or has no role yet. Ask the admin.");else if(!quiet)toast("Could not reach the online data. Check the internet.");return false}
 }
 function klcPush(){if(!syncOK)return;dirty=true;clearTimeout(pushT);pushT=setTimeout(doPush,1200)}
 let pushWarnAt=0;function pushWarn(){if(Date.now()-pushWarnAt<60000)return;pushWarnAt=Date.now();toast("Not saved online yet. Check the internet and keep this page open, KLC will keep trying.")}
@@ -6719,19 +6733,20 @@ async function pushBilties(tok){
   return ch.length}
 /* three-way merge: base = last copy both sides agreed on, mine = this screen, srv = online now */
 function klcMerge(base,mine,srv,st){
-  const J=x=>JSON.stringify(x),isO=x=>x&&typeof x==="object"&&!Array.isArray(x),ids=a=>Array.isArray(a)&&a.every(x=>x&&typeof x==="object"&&x.id!=null);
+  const J=x=>JSON.stringify(x),isO=x=>x&&typeof x==="object"&&!Array.isArray(x),ids=a=>Array.isArray(a),kOf=x=>!isO(x)?J(x):x.id!=null?"i"+x.id:x.code!=null&&x.name!=null?"c"+x.code:x.no!=null&&x.from!=null?"n"+x.no+"|"+String(x.from).toLowerCase():J(x);
   if(J(mine)===J(base))return srv;if(J(srv)===J(base)||J(srv)===J(mine))return mine;
   if(isO(mine)&&isO(srv)){const b=isO(base)?base:{},o={};new Set([...Object.keys(srv),...Object.keys(mine)]).forEach(k=>{if(k==="RCPT-"){o[k]=Math.max(+mine[k]||0,+srv[k]||0);return}const v=klcMerge(b[k],mine[k],srv[k],st);if(v!==undefined)o[k]=v});return o}
   if(ids(mine)&&ids(srv)&&(base===undefined||ids(base))){
-    const M=a=>new Map((a||[]).map(x=>[String(x.id),x])),B=M(base),I=M(mine),out=[];
-    srv.forEach(s=>{const k=String(s.id),b=B.get(k),m=I.get(k);
+    const M=a=>new Map((a||[]).map(x=>[kOf(x),x])),B=M(base),I=M(mine),out=[];
+    srv.forEach(s=>{const k=kOf(s),b=B.get(k),m=I.get(k);
       if(!b){out.push(s);return}
       if(!m){if(J(s)!==J(b)){out.push(s);st.clash++}return}
       out.push(klcMerge(b,m,s,st))});
     const have=M(srv);
-    mine.forEach(m=>{const k=String(m.id);if(!have.has(k)){if(!B.has(k))out.push(m);else if(J(m)!==J(B.get(k)))st.clash++;return}
-      if(!B.has(k)&&J(have.get(k))!==J(m)){const p=k.match(/^([A-Za-z]+-)\d+$/);if(p){const n={...m,id:nextNum(out.concat(mine),p[1],1000)};out.push(n);st.renum.push(n.id)}else st.clash++}});
-    return out}
+    const top=[],atTop=mine.length&&!B.has(kOf(mine[0]))&&mine.length>1;
+    mine.forEach((m,mi)=>{const k=kOf(m);if(!have.has(k)){if(!B.has(k)){if(atTop&&mi===top.length)top.push(m);else out.push(m)}else if(J(m)!==J(B.get(k)))st.clash++;return}
+      if(!B.has(k)&&J(have.get(k))!==J(m)){const p=isO(m)&&m.id!=null&&String(m.id).match(/^([A-Za-z]+-)\d+$/);if(p){const n={...m,id:nextNum(out.concat(mine),p[1],1000)};out.push(n);st.renum.push(n.id)}else st.clash++}});
+    return top.concat(out)}
   st.clash++;return srv}
 /* do not redraw a section while somebody is typing in it; the new data is shown at the next redraw */
 function kTyping(){const e=document.getElementById("p-"+sub);if(!e||e.hidden)return false;return [...e.querySelectorAll("form input,form textarea,#tvForm input,#tvForm textarea,#acctEditBox input")].some(i=>i.offsetParent&&!/^(search|hidden|button|submit|checkbox|radio)$/.test(i.type)&&(i.type==="file"?i.files.length>0:i.value!==i.defaultValue))}
@@ -6743,10 +6758,10 @@ async function doPush(){
     await pushBilties(tok);
     const doc=docOf(db),dj=JSON.stringify(doc);
     if(dj===docClean)return;
-    const r=await fetch(SB_REST+"?id=eq."+ST_ROW+"&updated_at=eq."+encodeURIComponent(dbStamp),{method:"PATCH",headers:{...sbH(tok),Prefer:"return=representation"},body:JSON.stringify({data:doc})});
-    const rows=r.ok?await r.json():null;
-    if(rows&&rows.length){dbStamp=rows[0].updated_at;docClean=dj;window.dbClean=dj.slice(0,-1)+',"bilties":'+JSON.stringify(db.bilties)+"}"}
-    else if(rows){try{const mr=await fetch(SB_REST+"?id=eq."+ST_ROW+"&select=data,updated_at",{headers:sbH(tok)});const mj=mr.ok?await mr.json():null;if(!mj||!mj.length)throw new Error("x");
+    const res=await klcRpc(tok,"klc_save",{p_data:doc,p_stamp:dbStamp});
+    if(res&&res.ok){dbStamp=res.updated_at;(db.clients||[]).forEach(c=>{if(c&&c.ck)c.ck=c.code});docClean=dirty?dj:JSON.stringify(docOf(db));window.dbClean=docClean.slice(0,-1)+',"bilties":'+JSON.stringify(db.bilties)+"}"}
+    else if(res&&res.error){toast(res.error==="nostaff"?"NOT SAVED: this account is switched off or has no role. Ask the admin.":res.error==="readonly"?"Read only: your role cannot save changes":"NOT SAVED: the data was not accepted. Reload the page and try again.")}
+    else if(res&&res.conflict){try{const mj=[await klcPull(tok)];
       const srv=mj[0].data||{};delete srv.bilties;const base=JSON.parse(window.dbClean||"{}");delete base.bilties;const st={clash:0,renum:[]};
       const mg=Object.assign(seed(),klcMerge(base,docOf(db),srv,st));if(mg.payments)mg.seq=Object.assign({},mg.seq,{"RCPT-":Math.max(+((mg.seq||{})["RCPT-"])||0,...mg.payments.map(x=>parseInt(String(x&&x.id).split("-")[1],10)||0))});mg.bilties=db.bilties;db=mg;dbStamp=mj[0].updated_at;docClean=JSON.stringify(srv);window.dbClean=JSON.stringify(Object.assign({},srv,{bilties:db.bilties}));fixStaff();
       if(JSON.stringify(docOf(db))!==docClean){dirty=true;clearTimeout(pushT);pushT=setTimeout(doPush,300)}
@@ -6759,9 +6774,9 @@ async function doPush(){
 async function syncCheck(){
   if(!syncOK||dirty||pushing||!staffOK)return;const tok=await sbToken();if(!tok)return;
   try{let changed=false;
-    const r=await fetch(SB_REST+"?id=eq."+ST_ROW+"&select=updated_at",{headers:sbH(tok)});if(!r.ok)return;const rows=await r.json();
-    if(rows.length&&rows[0].updated_at!==dbStamp){const mr=await fetch(SB_REST+"?id=eq."+ST_ROW+"&select=data,updated_at",{headers:sbH(tok)});const mj=mr.ok?await mr.json():null;
-      if(mj&&mj.length&&!dirty&&!pushing){const d=mj[0].data||{};delete d.bilties;d.bilties=db.bilties;db=Object.assign(seed(),d);dbStamp=mj[0].updated_at;docClean=JSON.stringify(docOf(db));fixStaff();changed=true}}
+    const st1=await klcRpc(tok,"klc_stamp");if(!st1)return;
+    if(st1!==dbStamp){const mj=[await klcPull(tok)];
+      if(!dirty&&!pushing){const d=mj[0].data;delete d.bilties;d.bilties=db.bilties;db=Object.assign(seed(),d);dbStamp=mj[0].updated_at;docClean=JSON.stringify(docOf(db));fixStaff();changed=true}}
     const since=btStamp?new Date(new Date(btStamp).getTime()-15000).toISOString():"1970-01-01T00:00:00Z";
     const br=await fetch(BT_REST+"?updated_at=gt."+encodeURIComponent(since)+"&select=id,data,in_state,updated_at&order=ord.asc,id.asc&limit=1000",{headers:sbH(tok)});
     if(br.ok&&!dirty&&!pushing){const bl=await br.json();
@@ -7331,6 +7346,7 @@ async function impRunNext(){
   if(!impQ)return;
   impQ.cur.kind=kind;
   if(!kind&&!impQ.single){impQ.busy=false;impQ.res.push({name:f.name,kind:"",st:"err",msg:lines?"Not a SmartCargo file this page knows":"Could not read this PDF"});impQ.i++;return impRunNext()}
+  if(kind&&!impMay(kind)){const mm="Your role cannot save this kind of file. Ask the admin.";impQ.busy=false;if(impQ.single){impQ=null;$("#impMsg").textContent=mm;toast(mm);impQBar();return}impQ.res.push({name:f.name,kind,st:"err",msg:mm});impQ.i++;return impRunNext()}
   if(kind&&kind!=="ledger"&&kind!==impKind)setImpKind(kind);else if(kind==="ledger"&&impKind==="rcp")setImpKind("challan");
   impPLCache=lines;try{await handleImportFile(f)}finally{impPLCache=null}
   if(!impQ)return;
@@ -8298,7 +8314,7 @@ var fail=function(msg){try{sessionStorage.removeItem("klc-sb");localStorage.remo
 })();
 </script>
 
-<style id="klc-uptabs-5">@media(min-width:761px){#panelBody .uptabs{grid-template-columns:repeat(6,minmax(0,1fr))!important}}@media(max-width:760px){#panelBody .uptabs .uptab:last-child:nth-child(odd){grid-column:1/-1}}</style><style id="klc-today-css">#p-today{display:grid;gap:14px}
+<style id="klc-uptabs-5">@media(min-width:761px){#panelBody .uptabs{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}}@media(max-width:760px){#panelBody .uptabs .uptab:last-child:nth-child(odd){grid-column:1/-1}}</style><style id="klc-today-css">#p-today{display:grid;gap:14px}
 #p-today[hidden]{display:none}
 #panelBody:has(#p-today:not([hidden])) .kp-sec,#panelBody:has(#p-today:not([hidden])) #stats{display:none!important}
 .td-h{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:6px 12px}
@@ -8473,7 +8489,7 @@ document.addEventListener("click",async function(e){
     dl.disabled=false;dl.textContent=old;return}
   const now=t.closest("[data-tdbknow]");
   if(now){if(!can("admin"))return;now.disabled=true;now.textContent="Saving…";
-    try{const tok=await sbToken();const r=await fetch(SB_URL+"/rest/v1/rpc/klc_backup_now",{method:"POST",headers:sbH(tok),body:JSON.stringify({p_kind:"manual"})});if(!r.ok)throw new Error("HTTP "+r.status);toast("Backup saved")}
+    try{const tok=await sbToken();const r=await fetch(SB_URL+"/rest/v1/rpc/klc_backup_admin",{method:"POST",headers:sbH(tok),body:"{}"});if(!r.ok)throw new Error("HTTP "+r.status);toast("Backup saved")}
     catch(err){toast("Could not make the backup. Please try again.")}
     tdBkList();return}
 });
