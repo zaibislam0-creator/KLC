@@ -2321,6 +2321,7 @@ body:has(#v-track.resonly:not([hidden])) .footer,body:has(#v-track.resonly:not([
     <div class="panel" style="display:grid;gap:12px">
       <h2>Upload from SmartCargo</h2>
       <div class="uptabs" role="group" aria-label="What are you uploading">
+        <button type="button" class="uptab" data-impkind="booking" aria-pressed="false"><span>📝</span>Booking</button>
         <button type="button" class="uptab" data-impkind="challan" aria-pressed="true"><span>📦</span>Challan</button>
         <button type="button" class="uptab" data-impkind="delivery" aria-pressed="false"><span>🚚</span>Delivery</button>
         <button type="button" class="uptab" data-impkind="bilty" aria-pressed="false"><span>🧾</span>Bilty</button>
@@ -2590,7 +2591,7 @@ body:has(#v-track.resonly:not([hidden])) .footer,body:has(#v-track.resonly:not([
 .ih-tb{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 .ih-tb input{flex:1;min-width:180px}.ih-tb select{width:auto;min-width:150px}
 .ih-ty{font:600 11.5px var(--body);border-radius:99px;padding:3px 10px;white-space:nowrap}
-.ih-ty.challan{background:#fbe3e1;color:#a8231b}.ih-ty.delivery{background:#e1eefb;color:#235a94}.ih-ty.bilty{background:#ece4f8;color:#5b3f9c}.ih-ty.outstanding{background:#fdf0cf;color:#8a6212}.ih-ty.ledger{background:#e6f4ec;color:#1f8a4c}
+.ih-ty.booking{background:#e3f4ee;color:#1d6b4f}.ih-ty.challan{background:#fbe3e1;color:#a8231b}.ih-ty.delivery{background:#e1eefb;color:#235a94}.ih-ty.bilty{background:#ece4f8;color:#5b3f9c}.ih-ty.outstanding{background:#fdf0cf;color:#8a6212}.ih-ty.ledger{background:#e6f4ec;color:#1f8a4c}
 </style>
 <div id="p-fleetdash" hidden style="display:grid;gap:18px"></div>
   <div id="p-fleetveh" hidden style="display:grid;gap:18px"></div>
@@ -5960,6 +5961,53 @@ async function pdfLines(buf){
   }
   return lines;
 }
+/* ---------- SmartCargo booking sheet: bilties that are booked get status "Booked" ---------- */
+function parseBooking(lines){
+  /* SmartCargo "Console Daily Booking Report Detail (Date-Wise)": a "Bilty Date : dd-mm-yyyy" line, then one line per bilty: bilty no, manual no, booking city, deliver city (ABBASI is printed right after the city when it is Karachi Abbasi) ... */
+  const rows=[];let other=0,cur="";const seen={};
+  lines.forEach(l=>{
+    const bd=l.text.match(/Bilty Date\s*:\s*(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/i);
+    if(bd){cur=`${String(bd[1]).padStart(2,"0")}/${String(bd[2]).padStart(2,"0")}/${bd[3]}`;return}
+    const m=l.text.match(/^(\d{6})\s+\S+\s+([A-Za-z]{4,})/);if(!m)return;
+    if(/BOOKING CHALLAN|Customer Copy/i.test(l.text))return;
+    if(!/^sialkot$/i.test(m[2])){other++;return}
+    const n=m[1];if(seen[n])return;seen[n]=1;
+    const to=/^\d{6}\s+\S+\s+SIALKOT\s+(?:KARACHI\s+)?ABBASI\b/i.test(l.text)?"Karachi Abbasi":"Karachi";
+    rows.push({id:"K-"+n.padStart(7,"0"),date:cur,book:"Sialkot",to,line:l.text});
+  });
+  return{rows,other};
+}
+function bookingFind(r){
+  const same=db.bilties.filter(b=>biltyMatch(b.id,r.id));
+  return same.find(b=>String(b.from).toLowerCase()==="sialkot")||(same.length===1?same[0]:null);
+}
+/* adds every Sialkot bilty of a booking sheet that is not in tracking yet, status Booked; bilties already in tracking are never touched. Used by the Booking upload and by the robot. */
+function bookingApply(rows,o){
+  o=o||{};const now=new Date().toISOString();let added=0,same=0;const ids=[];
+  (rows||[]).filter(r=>String(r.book||"").trim().toLowerCase()==="sialkot"&&r.id).forEach(r=>{
+    if(bookingFind(r)){same++;return}
+    ids.push(r.id);if(o.dry)return;
+    const iso=r.date&&/^\d{2}\/\d{2}\/\d{4}$/.test(r.date)?dmyToIso(r.date):now;
+    db.bilties.push({id:r.id,from:"Sialkot",to:r.to||"Karachi",sender:"",sphone:"",recv:"",phone:"",items:"",pcs:"",kg:"",status:0,hist:[iso],acct:"",freight:0,labour:0,pay:"",paid:0,src:"Booking"});added++;
+  });
+  return{added,same,ids};
+}
+function renderBkPreview(){
+  const B=bkData,fresh=B.rows.filter(r=>!bookingFind(r)).length;
+  $("#impPreview").innerHTML=`<div class="panel" style="display:grid;gap:12px">
+    <div class="card-head"><h2>Booking sheet · ${esc(B.file||"")}</h2><span class="pill s4">${B.rows.length} Sialkot bilties read</span></div>
+    <p class="hint" style="margin:0">These bilties will be added to tracking as <b>Booked</b>. Bilties already in tracking are left as they are.${B.other?` ${B.other} lines of other booking cities were ignored.`:""}</p>
+    <div class="tbl-wrap"><table><thead><tr><th>Bilty No</th><th>Booked on</th><th>Route</th><th>In tracking</th></tr></thead><tbody>${B.rows.map(r=>`<tr><td class="mono"><b>${esc(r.id)}</b></td><td>${esc(r.date||"-")}</td><td>${esc(r.book)} → ${esc(r.to)}</td><td>${bookingFind(r)?'<span class="tag">already there</span>':'<span class="tag port">new</span>'}</td></tr>`).join("")}</tbody></table></div>
+    <div class="inline-actions"><button class="btn" type="button" id="bkGo"${fresh?"":" disabled"}>Add ${fresh} bilties as Booked</button><button class="btn ghost" type="button" id="bkCancel">Cancel</button></div></div>`;
+}
+document.addEventListener("click",e=>{
+  if(e.target.closest("#bkCancel")){bkData=null;$("#impPreview").innerHTML="";$("#impFile").value="";return}
+  if(!e.target.closest("#bkGo")||!bkData)return;
+  const B=bkData,r=bookingApply(B.rows);
+  lastImpName=B.file||"Booking sheet";implogAdd("booking",B.rows.length,r.added,0,r.same);save();bkData=null;$("#impPreview").innerHTML="";$("#impFile").value="";
+  $("#impMsg").innerHTML=`<span class="ok">Done.</span> ${r.added} bilties added as Booked${r.same?`, ${r.same} were already in tracking`:""}.`;
+  renderPanel();toast(`${r.added} bilties booked`);
+});
 function parseChallan(lines){
   const all=lines.map(l=>l.text).join("\n");
   const grab=(re)=>(all.match(re)||[])[1]?.trim()||"";
@@ -6280,7 +6328,7 @@ $("#impPreview").addEventListener("click",async e=>{
 const dmyToIso=d=>{const [dd,mm,yy]=d.split("/");return new Date(`${yy}-${mm}-${dd}T09:00:00`).toISOString()};
 /* ---------- import history (shown under the upload boxes in the KLC panel) ---------- */
 let lastImpName="",ihType="all",ihQ="",ihLim=5;
-const IH_KIND={challan:"Challan",delivery:"Delivery",bilty:"Bilty",outstanding:"Outstanding",rcp:"RCP",ledger:"Ledger"};
+const IH_KIND={booking:"Booking",challan:"Challan",delivery:"Delivery",bilty:"Bilty",outstanding:"Outstanding",rcp:"RCP",ledger:"Ledger"};
 function implogAdd(kind,total,add,upd,skip){
   try{db.implog=db.implog||[];db.implog.unshift({id:"IL-"+Date.now().toString(36),kind,file:lastImpName||"-",total:total||0,add:add||0,upd:upd||0,skip:skip||0,by:staffName||"",at:new Date().toISOString()});db.implog=db.implog.slice(0,300)}catch(e){console.error("implog",e)}}
 function renderImpHist(){
@@ -6294,11 +6342,11 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-ihmore]");
 document.addEventListener("input",e=>{const q=e.target.closest("#ihQ");if(!q)return;ihQ=q.value;ihLim=5;const p=q.selectionStart;renderImpHist();const n=$("#ihQ");if(n){n.focus();try{n.setSelectionRange(p,p)}catch(x){}}});
 document.addEventListener("change",e=>{if(e.target.id==="ihT"){ihType=e.target.value;ihLim=5;renderImpHist()}});
 
-let impKind="challan";
-const IMPK={challan:{t:"📄 Choose challan PDF",h:"Booking Challan from SmartCargo, saved as PDF. The bilties in it are added to tracking."},delivery:{t:"📄 Choose delivery report PDF",h:"Daily Delivery Report PDF. It marks those bilties Delivered and shows who received them."},outstanding:{t:"📄 Choose outstanding PDF",h:"Customer Outstanding Detail report from SmartCargo (one customer or all customers). Customers see it in My Account and it stays highlighted in red until it is paid."},rcp:{t:"📄 Choose RCP PDF",h:"Payment receipt (RCP) from SmartCargo, saved as PDF. Pick the company account first (or let it match from the file): the amount is credited to that account's ledger and its balance goes down."},bilty:{t:"📄 Choose bilty PDF",h:"Bilty (customer copy) PDF. Pick the company account first: the bilties go into that account's ledger, with their details read from the file."}};
+let impKind="challan",bkData=null;
+const IMPK={booking:{t:"📄 Choose booking sheet PDF",h:"Daily Booking sheet from SmartCargo, saved as PDF. Every Sialkot bilty in it is added to tracking as Booked, so customers can see that their cargo is booked. When the challan is uploaded later, it moves on by itself."},challan:{t:"📄 Choose challan PDF",h:"Booking Challan from SmartCargo, saved as PDF. The bilties in it are added to tracking."},delivery:{t:"📄 Choose delivery report PDF",h:"Daily Delivery Report PDF. It marks those bilties Delivered and shows who received them."},outstanding:{t:"📄 Choose outstanding PDF",h:"Customer Outstanding Detail report from SmartCargo (one customer or all customers). Customers see it in My Account and it stays highlighted in red until it is paid."},rcp:{t:"📄 Choose RCP PDF",h:"Payment receipt (RCP) from SmartCargo, saved as PDF. Pick the company account first (or let it match from the file): the amount is credited to that account's ledger and its balance goes down."},bilty:{t:"📄 Choose bilty PDF",h:"Bilty (customer copy) PDF. Pick the company account first: the bilties go into that account's ledger, with their details read from the file."}};
 function fillImpAcct(){const el=$("#impAcct");if(!el)return;const cur=el.value;el.innerHTML=`<option value="">Match from the ${impKind==="rcp"?"RCP":"bilty"} file (account code printed on it)</option>`+(db.clients||[]).map(c=>`<option value="${esc(c.code)}">${esc(c.name)} (${esc(c.code)})</option>`).join("");if(cur&&[...el.options].some(o=>o.value===cur))el.value=cur}
 function setImpKind(k){impKind=k;$$("[data-impkind]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.impkind===k)));const m=IMPK[k];if($("#impDropT"))$("#impDropT").textContent=m.t;if($("#impHint"))$("#impHint").textContent=m.h;if($("#impAcctWrap")){$("#impAcctWrap").hidden=k!=="bilty"&&k!=="rcp";const lb=$("#impAcctWrap").firstChild;if(lb&&lb.nodeType===3)lb.nodeValue=k==="rcp"?"Company account for this payment":"Company account for these bilties"}if(k==="bilty"||k==="rcp")fillImpAcct()}
-document.addEventListener("click",e=>{const b=e.target.closest("[data-impkind]");if(!b)return;setImpKind(b.dataset.impkind);impData=null;delData=null;invData=null;ledData=null;osData=null;$("#impPreview").innerHTML="";$("#impMsg").textContent="";$("#impFile").value=""});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-impkind]");if(!b)return;setImpKind(b.dataset.impkind);impData=null;delData=null;invData=null;ledData=null;osData=null;bkData=null;$("#impPreview").innerHTML="";$("#impMsg").textContent="";$("#impFile").value=""});
 async function handleImportFile(f){
   if(!f)return;lastImpName=f.name||"";
   if(!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name)){$("#impMsg").textContent="Please choose a PDF file.";return}ledData=null;
@@ -6306,6 +6354,7 @@ async function handleImportFile(f){
   try{
     delData=null;const lines=await pdfLines(await f.arrayBuffer());
     if(impKind==="rcp"){await rcpHandle(lines,f);return}
+    if(impKind==="booking"){bkData=parseBooking(lines);bkData.file=f.name;impData=null;delData=null;invData=null;ledData=null;osData=null;if(!bkData.rows.length&&!bkData.other)throw new Error("no_rows");$("#impMsg").textContent=bkData.rows.length?"":"No Sialkot bilties were found in this booking sheet.";renderBkPreview();return}
     {const T=lines.map(l=>l.text).join("\n"),kd=/Customer Outstanding Detail/i.test(T)?"outstanding":/Daily Delivery Report/i.test(T)?"delivery":/LEDGER ACCOUNTING SYSTEM/i.test(T)?"ledger":(/Customer Copy/i.test(T)&&/Bilty No\./i.test(T)&&!/BOOKING CHALLAN/i.test(T))?"bilty":"challan";
       if(kd!=="ledger"&&kd!==impKind){const nm={challan:"Challan",delivery:"Delivery",bilty:"Bilty",outstanding:"Outstanding"};$("#impMsg").innerHTML=`<span style="color:#b42318">This looks like a <b>${nm[kd]}</b> file.</span> Press the <b>${nm[kd]}</b> button above and choose it again.`;$("#impFile").value="";return}}
     if(/Customer Outstanding Detail/i.test(lines.map(l=>l.text).join("\n"))){osData=parseOutstanding(lines);osData.file=f.name;delData=null;ledData=null;invData=null;impData=null;if(!osData.blocks.length)throw new Error("no_rows");$("#impMsg").textContent="";renderOsPreview();return}
@@ -8154,7 +8203,7 @@ all()})();
 (function(){
 function set(f){try{f()}catch(_){}}
 var RESET={
- imp:function(){impKind="challan";upTarget="";impData=null;delData=null;invData=null;ledData=null;osData=null;rcpData=null;rcpFile=null;impTStation="";stEdit="";ihType="all";ihQ="";ihLim=5;
+ imp:function(){impKind="challan";upTarget="";bkData=null;impData=null;delData=null;invData=null;ledData=null;osData=null;rcpData=null;rcpFile=null;impTStation="";stEdit="";ihType="all";ihQ="";ihLim=5;
    set(function(){impQ=null});set(function(){stKind="";stCap=100;stQ=""});
    set(function(){["#impPreview","#impMsg"].forEach(function(q){var e=document.querySelector(q);if(e)e.innerHTML=""})})},
  bilty:function(){set(function(){ordQ=""});set(function(){upTarget=""});set(function(){coCap=10})},
@@ -8507,7 +8556,15 @@ try{tdBadge()}catch(e){}
     if(!o.dry&&(out.added.length||out.updated.length)){lastImpName="Robot bilty";implogAdd("bilty",out.read,out.added.length,out.updated.length,out.same.length);log("bilty",{read:out.read,added:out.added.length,updated:out.updated.length});save();try{renderPanel()}catch(e){}}
     return out;
   }
-  window.klcRobot={delivery,challan,bilty,fromSC,station,hours:HRS,due:robotDue};
+  /* booking sheet rows [{id:'K-0155035',date:'dd/mm/yyyy',book:'Sialkot',to:'Karachi'}] -> new Sialkot bilties as Booked. Existing bilties are never changed. */
+  function booking(rows,o){
+    o=o||{};const list=rows||[],sk=list.filter(r=>String(r.book||"").trim().toLowerCase()==="sialkot");
+    const r=bookingApply(sk,{dry:!!o.dry});
+    const out={dry:!!o.dry,read:list.length,added:o.dry?0:r.added,wouldAdd:r.ids.length,alreadyThere:r.same,notSialkot:list.length-sk.length,ids:r.ids};
+    if(!o.dry&&r.added){lastImpName="Robot booking";implogAdd("booking",list.length,r.added,0,r.same);log("booking",{read:list.length,added:r.added});save();try{renderPanel()}catch(e){}}
+    return out;
+  }
+  window.klcRobot={delivery,challan,bilty,booking,fromSC,station,hours:HRS,due:robotDue};
 })();
 </script>
 <style id="klc-dec16">
