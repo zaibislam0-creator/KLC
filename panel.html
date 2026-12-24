@@ -2258,8 +2258,8 @@ body:has(#v-track.resonly:not([hidden])) .footer,body:has(#v-track.resonly:not([
   <form class="panel f lockcard" id="lockForm">
     <h2>Staff sign-in</h2>
     <p class="hint" style="margin:0">This area shows costs, profit and customer details, so it is for KLC staff only.</p>
-    <label>Email<input id="staffUser" name="kx-st-mail" class="nofill" type="text" inputmode="email" autocapitalize="off" spellcheck="false" autocomplete="off" required readonly data-lpignore="true" data-1p-ignore data-form-type="other"></label>
-    <label>Password<input id="pin" name="kx-st-pw" class="nofill" type="password" autocomplete="new-password" required readonly data-lpignore="true" data-1p-ignore data-form-type="other"></label>
+    <label>Email<input id="staffUser" name="email" type="email" inputmode="email" autocapitalize="off" spellcheck="false" autocomplete="username" required></label>
+    <label>Password<input id="pin" name="password" type="password" autocomplete="current-password" required></label>
     <button class="btn" type="submit">Sign in</button>
     <p class="hint" style="margin:0"><button class="linkbtn" type="button" id="staffForgot">Forgot password?</button> · Login is given by your KLC admin.</p>
   </form>
@@ -2278,7 +2278,7 @@ body:has(#v-track.resonly:not([hidden])) .footer,body:has(#v-track.resonly:not([
       <button class="chipbtn" aria-pressed="false" data-s="inbox"><span class="ti">📩</span><b>Inbox &amp; chat</b><small>Booking requests and messages from customers, and team chat</small><i class="kp-badge"></i></button>
     </div>
     <div class="kp-group"><div class="kp-gl">Data Entry</div>
-      <button class="chipbtn" aria-pressed="false" data-s="imp"><span class="ti">⬆️</span><b>SmartCargo Import</b><small>Challan, delivery, bilty, outstanding and RCP PDFs</small><i class="kp-badge"></i></button>
+      <button class="chipbtn" aria-pressed="false" data-s="imp"><span class="ti">⬆️</span><b>SmartCargo Import</b><small>Booking, challan, delivery, bilty, outstanding and RCP PDFs</small><i class="kp-badge"></i></button>
       <button class="chipbtn" aria-pressed="true" data-s="bilty"><span class="ti">📦</span><b>Bilties</b><small>Upload bilties and update their status</small><i class="kp-badge"></i></button>
     </div>
     <div class="kp-group"><div class="kp-gl">Finance</div>
@@ -2763,7 +2763,7 @@ body:has(#v-track.resonly:not([hidden])) .footer,body:has(#v-track.resonly:not([
 <div class="footer"><b>Kashaf Lasani Cargo Services (KLC)</b><span>Bilty tracking · Bilty booking · Online ledger</span><span>WhatsApp / Call: <b class="mono">0300-6166561</b> · <b class="mono">0307-6401597</b> · Landline: <b class="mono">052-4587207</b></span><span>Email: <b class="mono">kashaf.lasani@gmail.com</b></span><span class="foot-off">Offices in Sialkot: Maharaja Road (Butcher Khana Chowk, opposite Dr Adnan Clinic) and Daska Road (Pakki Kothi, next to Nizam Sons)</span><nav class="foot-links" aria-label="Site pages"><a href="/" data-route="track">Track a bilty</a><a href="/?p=book" data-route="bbook">Book a Bilty</a><a href="/?p=news" data-route="rates">News and port status</a><a href="/?p=account" data-route="account">My Account</a><a href="/?p=contact" data-route="contact">Contact</a></nav><span><button type="button" class="linkbtn" data-go="panel">Staff login</button></span></div>
 </main>
 
-<script>/* PDF tools load after the page is ready, so the page opens faster */(function(){var d=0;function L(){if(d)return;d=1;var s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";s.onload=function(){var t=document.createElement("script");t.src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js";document.head.appendChild(t)};document.head.appendChild(s)}window.loadPdfTools=L;window.addEventListener("load",function(){setTimeout(L,2500)});["pointerdown","keydown"].forEach(function(x){window.addEventListener(x,L,{once:true,passive:true})})})();</script>
+<script>/* PDF tools load after the page is ready, so the page opens faster */(function(){var d=0;function L(){if(d)return;d=1;var s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";s.crossOrigin="anonymous";s.integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk";s.onload=function(){var t=document.createElement("script");t.src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js";t.crossOrigin="anonymous";t.integrity="sha384-fCAW/rDWORTbQXSiB7mOg0QtQ5c+r0f544y6XoKjuVva0nMBlCpNUjiFeG5iMdS3";document.head.appendChild(t)};document.head.appendChild(s)}window.loadPdfTools=L;window.addEventListener("load",function(){setTimeout(L,2500)});["pointerdown","keydown"].forEach(function(x){window.addEventListener(x,L,{once:true,passive:true})})})();</script>
 <script>
 const OFFICE={list:[{n:"Maharaja Road office",a:"Maharaja Road, Butcher Khana Chowk, opposite Dr Adnan Clinic, Sialkot"},{n:"Daska Road office",a:"Daska Road, Pakki Kothi, next to Nizam Sons (Old Saga), Sialkot"}],hours:"Open 24 hours, Monday to Saturday. Closed on Sundays and public holidays.",map:"https://maps.app.goo.gl/KL59s2Ty5aCoeoFn9"}; /* hours e.g. "Mon–Sat, 9 am – 6 pm"; map = Google Maps link */
 const STATUSES=["Booked","Dispatched","In Transit","Arrived","Delivered"];
@@ -2911,7 +2911,8 @@ const findRoute=(f,t)=>db.inland.rows.find(r=>r.from.toLowerCase()===String(f).t
 function vQuote(f,t,vid,tier){const r=findRoute(f,t),v=VEHICLES.find(x=>x.id===vid);return r&&v&&r[tier][v.k]?r500(r[tier][v.k]*v.f):null}
 function bQuote(f,t,kg,tier,pick){const r=findRoute(f,t);if(!r||!r[tier].kg||!kg)return null;return Math.max(MIN_BILTY,Math.round(kg*r[tier].kg))+(pick==="pickup"?PICKUP_FEE:0)}
 const genPin=()=>String(Math.floor(1000+Math.random()*9000));
-const nextNum=(arr,prefix,start)=>prefix+(Math.max(start,...arr.map(x=>parseInt(String(x.id).split("-")[1],10)||0))+1);
+/* db.seq remembers the highest number given out, so a deleted receipt number is never used again */
+const nextNum=(arr,prefix,start)=>{const n=Math.max(start,+((db.seq||{})[prefix])||0,...arr.map(x=>parseInt(String(x.id).split("-")[1],10)||0))+1;if(prefix==="RCPT-"){db.seq=db.seq||{};db.seq[prefix]=n}return prefix+n};
 const MODES=["Cash","Bank transfer","Cheque","Online"];
 const ONLINE=["JazzCash","Easypaisa","Raast","IBFT","Other"];
 function payDetails(p){
@@ -3168,7 +3169,7 @@ function fitPoster(){const p=$(".poster"),sv=$(".poster-bg");if(!p||!sv)return;c
 setHH();fitPoster();addEventListener("resize",()=>{setHH();fitPoster()});addEventListener("load",()=>{setHH();fitPoster()});
 
 /* ---------- login fields: never show an old ID, phone or password ---------- */
-const NOFILL_SEL=["#accCode","#accPhone","#accPin","#staffUser","#pin"];
+const NOFILL_SEL=["#accCode","#accPhone","#accPin"];
 function wipeLogin(){NOFILL_SEL.forEach(s=>{const el=document.querySelector(s);if(!el||document.activeElement===el)return;el.value="";el.setAttribute("readonly","")})}
 function wipeLoginSoon(){wipeLogin();[150,600,1500].forEach(t=>setTimeout(wipeLogin,t))}
 document.querySelectorAll(".nofill").forEach(el=>{const open=()=>el.removeAttribute("readonly");el.addEventListener("focus",open);el.addEventListener("pointerdown",open);el.addEventListener("touchstart",open,{passive:true})});
@@ -4538,7 +4539,7 @@ function flParseDrvPdf(lines){
   Object.keys(out).forEach(k=>{if(!out[k])delete out[k]});return out}
 /* ----- driver: read CNIC + licence (PDF or photo, with OCR for scans) ----- */
 let tessLoad=null;
-function loadTess(){return tessLoad||(tessLoad=new Promise((ok,no)=>{if(window.Tesseract)return ok(window.Tesseract);const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";s.onload=()=>ok(window.Tesseract);s.onerror=()=>{tessLoad=null;no(new Error("ocr"))};document.head.appendChild(s)}))}
+function loadTess(){return tessLoad||(tessLoad=new Promise((ok,no)=>{if(window.Tesseract)return ok(window.Tesseract);const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";s.crossOrigin="anonymous";s.integrity="sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F";s.onload=()=>ok(window.Tesseract);s.onerror=()=>{tessLoad=null;no(new Error("ocr"))};document.head.appendChild(s)}))}
 async function ocrCanvas(cv,note){const T=await loadTess();const w=await T.createWorker("eng",1,{logger:m=>{if(note&&m.status==="recognizing text")note(Math.round(m.progress*100))}});try{const r=await w.recognize(cv);return r.data.text}finally{await w.terminate()}}
 async function flFileToCanvases(f){
   if(/^image\//.test(f.type)||/\.(jpe?g|png|webp|bmp)$/i.test(f.name)){
@@ -6720,7 +6721,7 @@ async function pushBilties(tok){
 function klcMerge(base,mine,srv,st){
   const J=x=>JSON.stringify(x),isO=x=>x&&typeof x==="object"&&!Array.isArray(x),ids=a=>Array.isArray(a)&&a.every(x=>x&&typeof x==="object"&&x.id!=null);
   if(J(mine)===J(base))return srv;if(J(srv)===J(base)||J(srv)===J(mine))return mine;
-  if(isO(mine)&&isO(srv)){const b=isO(base)?base:{},o={};new Set([...Object.keys(srv),...Object.keys(mine)]).forEach(k=>{const v=klcMerge(b[k],mine[k],srv[k],st);if(v!==undefined)o[k]=v});return o}
+  if(isO(mine)&&isO(srv)){const b=isO(base)?base:{},o={};new Set([...Object.keys(srv),...Object.keys(mine)]).forEach(k=>{if(k==="RCPT-"){o[k]=Math.max(+mine[k]||0,+srv[k]||0);return}const v=klcMerge(b[k],mine[k],srv[k],st);if(v!==undefined)o[k]=v});return o}
   if(ids(mine)&&ids(srv)&&(base===undefined||ids(base))){
     const M=a=>new Map((a||[]).map(x=>[String(x.id),x])),B=M(base),I=M(mine),out=[];
     srv.forEach(s=>{const k=String(s.id),b=B.get(k),m=I.get(k);
@@ -6747,7 +6748,7 @@ async function doPush(){
     if(rows&&rows.length){dbStamp=rows[0].updated_at;docClean=dj;window.dbClean=dj.slice(0,-1)+',"bilties":'+JSON.stringify(db.bilties)+"}"}
     else if(rows){try{const mr=await fetch(SB_REST+"?id=eq."+ST_ROW+"&select=data,updated_at",{headers:sbH(tok)});const mj=mr.ok?await mr.json():null;if(!mj||!mj.length)throw new Error("x");
       const srv=mj[0].data||{};delete srv.bilties;const base=JSON.parse(window.dbClean||"{}");delete base.bilties;const st={clash:0,renum:[]};
-      const mg=Object.assign(seed(),klcMerge(base,docOf(db),srv,st));mg.bilties=db.bilties;db=mg;dbStamp=mj[0].updated_at;docClean=JSON.stringify(srv);window.dbClean=JSON.stringify(Object.assign({},srv,{bilties:db.bilties}));fixStaff();
+      const mg=Object.assign(seed(),klcMerge(base,docOf(db),srv,st));if(mg.payments)mg.seq=Object.assign({},mg.seq,{"RCPT-":Math.max(+((mg.seq||{})["RCPT-"])||0,...mg.payments.map(x=>parseInt(String(x&&x.id).split("-")[1],10)||0))});mg.bilties=db.bilties;db=mg;dbStamp=mj[0].updated_at;docClean=JSON.stringify(srv);window.dbClean=JSON.stringify(Object.assign({},srv,{bilties:db.bilties}));fixStaff();
       if(JSON.stringify(docOf(db))!==docClean){dirty=true;clearTimeout(pushT);pushT=setTimeout(doPush,300)}
       toast(st.renum.length?"Someone else used the same number. Yours is now "+st.renum.join(", ")+".":st.clash?"Someone else changed the same record a moment ago. Please check it and repeat your last change.":"Someone else was saving too. Both changes were kept.");
       renderPanelSafe()}catch(e){dirty=true;pushT=setTimeout(doPush,8000);pushWarn()}}
@@ -8280,7 +8281,7 @@ var btn=f.querySelector("button[type=submit]");
 if(btn&&!document.getElementById("staffKeep")){var l=document.createElement("label");l.className="kp-keep";l.innerHTML='<input type="checkbox" id="staffKeep"> Keep me signed in on this device';btn.insertAdjacentElement("beforebegin",l);
   var kb=document.getElementById("staffKeep");try{kb.checked=localStorage.getItem("klc-keep")!=="0"}catch(_){kb.checked=true}}
 f.addEventListener("submit",function(){try{var on=document.getElementById("staffKeep").checked;localStorage.setItem("klc-keep",on?"1":"0");if(!on)localStorage.removeItem("klc-sb")}catch(_){}},true);
-document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest("#lockBtn")){try{localStorage.removeItem("klc-sb")}catch(_){}}},true);
+document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest("#lockBtn")){/* end this sign-in on the server too (only this device) */try{var s0=sbGet();if(s0&&s0.access_token)fetch(SB_URL+"/auth/v1/logout?scope=local",{method:"POST",headers:sbH(s0.access_token),keepalive:true}).catch(function(){})}catch(_){}try{localStorage.removeItem("klc-sb")}catch(_){}}},true);
 /* come back signed in */
 var kept=null;try{if(localStorage.getItem("klc-keep")==="1")kept=localStorage.getItem("klc-sb")}catch(_){}
 if(!kept||staffOK||(typeof sbGet==="function"&&sbGet()))return;
@@ -8297,7 +8298,7 @@ var fail=function(msg){try{sessionStorage.removeItem("klc-sb");localStorage.remo
 })();
 </script>
 
-<style id="klc-uptabs-5">@media(min-width:761px){#panelBody .uptabs{grid-template-columns:repeat(5,minmax(0,1fr))!important}}@media(max-width:760px){#panelBody .uptabs .uptab:last-child:nth-child(odd){grid-column:1/-1}}</style><style id="klc-today-css">#p-today{display:grid;gap:14px}
+<style id="klc-uptabs-5">@media(min-width:761px){#panelBody .uptabs{grid-template-columns:repeat(6,minmax(0,1fr))!important}}@media(max-width:760px){#panelBody .uptabs .uptab:last-child:nth-child(odd){grid-column:1/-1}}</style><style id="klc-today-css">#p-today{display:grid;gap:14px}
 #p-today[hidden]{display:none}
 #panelBody:has(#p-today:not([hidden])) .kp-sec,#panelBody:has(#p-today:not([hidden])) #stats{display:none!important}
 .td-h{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:6px 12px}
