@@ -1548,7 +1548,8 @@ header.top{background:var(--white)!important;border-bottom:1px solid var(--borde
 }
 @media (max-width:760px){:root .khero{padding:30px 0 100px!important}:root .about{grid-template-columns:minmax(0,1fr)}:root .about .hsec-head{grid-row:auto}:root .about p{grid-column:1}:root .steps li{padding-top:48px!important}
 }
-</style></head><body>
+</style><style id="klc-cplace">.cplace{font-size:13px;color:var(--muted)}</style>
+</head><body>
 <header class="top">
   <div class="bar">
     <div class="brand" data-go="track" aria-label="Kashaf Lasani Cargo Services, go to the Home page"><img data-imgkey="k1" src="https://kashaflasanicargo.com/klc-logo.webp" alt="KLC logo"><div class="wm"><div><i>KLC</i> · Kashaf Lasani Cargo Services</div><span>Bilty tracking · Booking · Ledger</span></div></div>
@@ -3189,12 +3190,12 @@ const BILTY_SAY=[(b)=>`Booked at the ${b.from} office. It will leave soon.`,(b)=
 const BILTY_IC=["📦","🚚","🚚","🏢","✅"];
 function biltyCard(b){
   const steps=STATUSES.map((s,i)=>`<div class="step ${i<b.status?"done":i===b.status?"now":""}"><div class="dot"></div>${s}<small>${b.hist[i]&&(i>=b.status||b.hist[i]!==b.hist[i+1])?fmt(b.hist[i]):"—"}</small></div>`).join("");
-  const a=b.arrival&&b.status>=3?b.arrival:null;
+  const a=b.arrival&&(b.status>=3||b.arrival.phone)?b.arrival:null; /* station contact shows as soon as the challan has a station, also while In Transit */
   const ph=a?.phone||"",who=a?.contact||"",wa=ph?`92${ph.slice(1)}`:"923006166561";
   const waText=encodeURIComponent(`Assalam o Alaikum. I am asking about bilty ${b.id} (${b.from} to ${b.to}).`);
   const contact=a?`<div class="contactbox arrived">
       <div class="lbl">Contact at destination</div>
-      <div class="cperson">${who?`<b>${esc(who)}</b>`:"<b>KLC office</b>"}${ph?` <span class="phone">${esc(fmtPhone(ph))}</span>`:""}</div>
+      ${b.status<3&&a.place?`<div class="cplace">${esc(a.place)}</div>`:""}<div class="cperson">${who?`<b>${esc(who)}</b>`:"<b>KLC office</b>"}${ph?` <span class="phone">${esc(fmtPhone(ph))}</span>`:""}</div>
       <div class="inline-actions">${ph?`<a class="btn sm wa" href="https://wa.me/${wa}?text=${waText}" target="_blank" rel="noopener">WhatsApp ${esc(who||"")}</a><a class="btn ghost sm" href="tel:+${wa}">Call</a><button class="btn ghost sm" type="button" data-copy="${esc(fmtPhone(ph))}">Copy number</button>`:`<a class="btn sm wa" href="https://wa.me/923006166561?text=${waText}" target="_blank" rel="noopener">WhatsApp KLC</a>`}</div>
     </div>`
     :`<div class="contactbox">
