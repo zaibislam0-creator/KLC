@@ -8424,6 +8424,9 @@ var key=function(v){return String(v.chassis_no||"").trim()||String(v.owner_cnic|
 var chkDay=function(v){var k=K()[v.id];return k&&k.at?new Date(k.at).toLocaleDateString("en-CA",{timeZone:"Asia/Karachi"}):""};
 var btn=function(a,id,t,cls,ex){return '<button type="button" class="btn sm'+(cls?" "+cls:"")+'" data-ec="'+a+'" data-id="'+esc(id)+'"'+(ex||"")+'>'+t+'</button>'};
 var num=function(n,w){return n+" "+w+(n===1?"":"s")};
+/* Motorway e-challans already written in trip vouchers: read from there, never copied */
+window.echlTrips=function(){var o=[];(db.tripv||[]).forEach(function(t){if(t.svc)return;(t.exp||[]).forEach(function(x){if(/^\s*motorway\s+chall?an\s*$/i.test(x.l||"")&&tvN(x.a)>0)o.push({veh:t.veh,date:t.date,a:tvN(x.a),d:x.d||"",f:x.f||"",from:t.from,to:t.to})})});return o.sort(byDate)};
+var tsum=function(a){return a.reduce(function(s,x){return s+x.a},0)};
 window.echlSum=function(){
   if(!FL.loaded)return{due:[],amt:0,plates:[],un:[]};
   var d=due(),t=flToday(),p=[];d.forEach(function(c){var r=flVLabel(c.veh);if(p.indexOf(r)<0)p.push(r)});
@@ -8463,12 +8466,16 @@ window.pFleetChl=function(){
   var dueIds=Object.keys(by).filter(isDue).sort(function(a,b){return sum(by[b].filter(function(c){return c.st!=="paid"}))-sum(by[a].filter(function(c){return c.st!=="paid"}))});
   var clear=V.filter(function(v){return chkDay(v)===t&&!isDue(v.id)});
   var rest=Object.keys(by).filter(function(id){return !isDue(id)&&!clear.some(function(v){return v.id===id})});
-  var hist=function(id){return '<div class="panel"><div class="ph"><h3>'+esc(flVLabel(id))+': all challans</h3>'+btn("hist",id,"Close","ghost")+'</div>'+(by[id]||[]).map(function(c){return item(c,ro)}).join("")+(by[id]?"":'<p class="hint" style="margin:0">No challan saved for this vehicle.</p>')+'</div>'};
+  var T=echlTrips(),tb={},mo={};T.forEach(function(x){(tb[x.veh]=tb[x.veh]||[]).push(x);var m=String(x.date||"").slice(0,7);mo[m]=(mo[m]||0)+x.a});
+  var tIds=Object.keys(tb).sort(function(a,b){return tsum(tb[b])-tsum(tb[a])});
+  var tItem=function(x){return '<div class="ec-i"><div style="display:flex;justify-content:space-between;gap:10px"><div><b>Motorway challan</b><small>'+esc([flFmtD(x.date),x.from&&x.to?x.from+" → "+x.to:"",x.d].filter(Boolean).join(", "))+'</small></div><b style="white-space:nowrap">'+rs(x.a)+'</b></div>'+(x.f?'<div class="ec-b">'+btn("file",x.f,"Photo","ghost")+'</div>':"")+'</div>'};
+  var hist=function(id){var tl=tb[id]||[];return '<div class="panel"><div class="ph"><h3>'+esc(flVLabel(id))+': all challans</h3>'+btn("hist",id,"Close","ghost")+'</div>'+(by[id]||[]).map(function(c){return item(c,ro)}).join("")+(tl.length?'<h3 style="margin:14px 0 4px">Paid in trips: '+num(tl.length,"entry").replace("entrys","entries")+', '+rs(tsum(tl))+'</h3>'+tl.map(tItem).join(""):"")+(by[id]||tl.length?"":'<p class="hint" style="margin:0">No challan saved for this vehicle.</p>')+'</div>'};
   el.innerHTML='<div class="ec-top"><div><h2>E-Challans</h2><p class="hint">'+(s.due.length?num(s.due.length,"unpaid challan")+', '+rs(s.amt)+' in total. ':"No unpaid challan. ")+(V.length-s.un.length)+' of '+num(V.length,"vehicle")+' checked today.</p></div>'+(ro?"":'<button type="button" class="btn" data-ec="new">+ Add challan</button>')+'</div>'+
   (S.hist?hist(S.hist):"")+
   (dueIds.length?'<h2 class="ec-h">To pay</h2><div class="ec-g">'+dueIds.map(function(id){var a=by[id].filter(function(c){return c.st!=="paid"}),p=by[id].length-a.length;return '<article class="ec-c ec-due"><div class="ec-ch"><h3>'+esc(flVLabel(id))+'</h3><b>'+rs(sum(a))+'</b></div><div class="ec-cb">'+a.map(function(c){return item(c,ro)}).join("")+(p?'<div class="ec-i">'+btn("hist",id,"History ("+p+" paid)","ghost")+'</div>':"")+'</div></article>'}).join("")+'</div>':"")+
   (s.un.length?'<div><h2 class="ec-h">Not checked today</h2><p class="hint">Check looks at Punjab Safe City only. Motorway Police has no online check, so add those challans from the ticket.</p></div><div class="ec-g">'+s.un.map(function(v){return chkCard(v,ro)}).join("")+'</div>':"")+
   (clear.length?'<h2 class="ec-h">Clear today</h2><div class="ec-ok">'+clear.map(function(v){var n=(by[v.id]||[]).length;return '<button type="button" data-ec="hist" data-id="'+esc(v.id)+'" aria-pressed="'+(S.hist===v.id)+'"><b>'+esc(v.reg_no)+'</b><small>'+(n?n+" paid":"No challan")+'</small></button>'}).join("")+'</div>':"")+
+  (tIds.length?'<div><h2 class="ec-h">Motorway challans paid in trips</h2><p class="hint">'+num(T.length,"entry").replace("entrys","entries")+', '+rs(tsum(T))+' in total. '+esc(Object.keys(mo).sort().reverse().slice(0,3).map(function(m){return new Date(m+"-01T00:00:00").toLocaleString("en-GB",{month:"long",year:"numeric"})+": "+rs(mo[m])}).join(" · "))+'. These come from the trip vouchers. Press a vehicle to see each one.</p></div><div class="ec-ok">'+tIds.map(function(id){return '<button type="button" data-ec="hist" data-id="'+esc(id)+'" aria-pressed="'+(S.hist===id)+'"><b>'+esc(flVLabel(id))+'</b><small style="color:var(--fl-mut,#6F665F)">'+num(tb[id].length,"entry").replace("entrys","entries")+', '+rs(tsum(tb[id]))+'</small></button>'}).join("")+'</div>':"")+
   (rest.length?'<div><h2 class="ec-h">Paid history</h2><div class="ec-b" style="margin-top:8px">'+rest.map(function(id){return btn("hist",id,esc(flVLabel(id))+" ("+by[id].length+")","ghost")}).join("")+'</div></div>':"")};
 function mark(id){db.echk=db.echk||{};db.echk[id]={at:new Date().toISOString(),by:staffName}}
 function draw(){renderPanel()}
