@@ -2463,6 +2463,11 @@ body:has(#v-track.resonly:not([hidden])) .footer,body:has(#v-track.resonly:not([
   </div>
 
   <div id="p-news" hidden style="display:grid;gap:18px">
+    <!-- 31 Dec 2026: published posts first, as customers see them -->
+      <div class="panel">
+        <h2 style="margin-bottom:6px">Published posts</h2>
+        <div class="news" id="edNews"></div>
+      </div>
     <div class="panel" id="fogPanel">
       <div class="ph"><h2>🌫️ Fog delay notice</h2></div>
       <p class="hint" style="margin:0 0 10px">Turn this on when fog slows the trucks. Customers who track a bilty that has not arrived yet see "Delayed due to fog" in English and Urdu, and the Home page shows a fog line. It turns off by itself.</p>
@@ -2487,7 +2492,7 @@ body:has(#v-track.resonly:not([hidden])) .footer,body:has(#v-track.resonly:not([
       </table></div>
       <form class="inline-actions" id="addPort" style="margin-top:10px"><input id="apName" placeholder="Add a port or terminal, e.g. Lahore Dry Port" required style="flex:1 1 220px;width:auto"><button class="btn ghost sm" type="submit">+ Port</button></form>
     </div>
-    <div class="grid2">
+    <div style="display:grid;gap:18px">
       <form class="panel f" id="newsForm">
         <h2>New news post</h2>
         <label>Category<select id="nwTag">
@@ -2504,10 +2509,6 @@ body:has(#v-track.resonly:not([hidden])) .footer,body:has(#v-track.resonly:not([
         <label>Auto-delete after<select id="nwExp"><option value="0">Never (I will delete it myself)</option><option value="1">1 day</option><option value="2">2 days</option><option value="3">3 days</option><option value="7">7 days</option><option value="15">15 days</option><option value="30">30 days</option></select></label>
         <button class="btn" type="submit">Publish</button>
       </form>
-      <div class="panel">
-        <h2 style="margin-bottom:6px">Published posts</h2>
-        <div class="news" id="edNews"></div>
-      </div>
     </div>
     <div class="panel" style="display:none!important">
       <h2 style="margin-bottom:10px">Vessel schedule</h2>
@@ -2624,10 +2625,11 @@ body:has(#v-track.resonly:not([hidden])) .footer,body:has(#v-track.resonly:not([
       <div class="grid2">
         <form class="panel f" id="staffForm">
           <h2>New staff account</h2>
-          <p class="hint" style="margin:0">First create the person's login in Supabase (Authentication, Users, Add user). Then add the same email here and choose a role. The role decides what they can open and do.</p>
+          <p class="hint" style="margin:0">Type the person's email and a password, choose a role, and the login is made here. Give them the email and password. The role decides what they can open and do. Leave the password empty if the person already has a login.</p>
           <label>Full name<input id="sfName" required></label>
           <div class="row2">
             <label>Email (login)<input id="sfUser" type="email" required autocomplete="off"></label>
+            <label>Password (at least 12 characters)<input id="sfPass" type="password" autocomplete="new-password" minlength="12"></label>
           </div>
           <label>Role<select id="sfRole"></select></label>
           <p class="hint" style="margin:0">Need a new category such as "Cashier"? Open the <b>Roles (categories)</b> tab above.</p>
@@ -5923,17 +5925,47 @@ function pAdmin(){
     <td><select data-urole="${esc(u.user)}" aria-label="Role for ${esc(u.user)}" style="width:auto;padding:6px 8px;font-size:13px" ${self?"disabled":""}>${opts(u.role)}</select></td>
     <td><div class="ucities">${(u.cities||[]).length?u.cities.map(c=>`<span class="tag">${esc(c)}</span>`).join(""):'<span class="hint" style="margin:0">All cities</span>'}</div><button class="linkbtn" type="button" data-ucity="${esc(u.user)}">Change</button></td>
     <td>${self?'<span class="ok">Active</span>':`<div class="inline-actions" style="align-items:center">${u.active?'<span class="ok">Active</span>':'<span class="due">Off</span>'}<button class="btn ghost sm" type="button" data-uact="${esc(u.user)}">${u.active?"Switch off":"Switch on"}</button></div>`}</td>
-    <td><div class="inline-actions"><button class="btn ghost sm" type="button" data-upass="${esc(u.user)}">Send reset email</button>${self?"":`<button class="btn ghost sm" type="button" data-udel="${esc(u.user)}" aria-label="Remove user">✕</button>`}</div></td></tr>`}).join("");
+    <td><div class="inline-actions"><button class="btn ghost sm" type="button" data-usetpw="${esc(u.user)}">Set password</button><button class="btn ghost sm" type="button" data-upass="${esc(u.user)}">Send reset email</button>${self?"":`<button class="btn ghost sm" type="button" data-udel="${esc(u.user)}" aria-label="Remove user">✕</button>`}</div></td></tr>`}).join("");
 }
 const activeAdmins=()=>db.staff.filter(u=>u.active&&roleOf(u)?.perms.includes("admin")).length;
 $("#roleForm").addEventListener("submit",e=>{e.preventDefault();const n=$("#roleName").value.trim();const id=n.toLowerCase().replace(/[^a-z0-9]+/g,"-");
   if(db.roles.some(r=>r.id===id||r.name.toLowerCase()===n.toLowerCase())){toast("A role with this name already exists");return}
   db.roles.push({id,name:n,perms:[]});save();e.target.reset();pAdmin();toast(`Role "${n}" added. Tick its permissions in the table.`)});
-$("#staffForm").addEventListener("submit",e=>{e.preventDefault();const u=$("#sfUser").value.trim().toLowerCase();
+/* 31 Dec 2026: staff logins are made here; the klc-staff server function checks that the caller is the Super Admin */
+async function klcStaffFn(action,email,password){const tok=await sbToken();if(!tok)throw new Error("Please sign in again first.");
+  const r=await fetch(SB_URL+"/functions/v1/klc-staff",{method:"POST",headers:sbH(tok),body:JSON.stringify({action,email,password})}).catch(()=>null);
+  if(!r)throw new Error("The staff login service could not be reached. Check the internet.");
+  let j={};try{j=await r.json()}catch(_){}
+  if(r.ok&&j.ok)return j;
+  const M={notadmin:"Only the Super Admin can do this.",email:"Enter a valid email.",short:"The password must be at least 12 characters.",notstaff:"This email is not in Staff accounts yet.",exists:"This email already has a login. Use Set password to change it.",nologin:"This email has no login yet.",create:"The login could not be made.",update:"The password could not be changed."};
+  throw new Error(M[j.error]||(r.status===404?"The staff login service is not set up yet.":"The staff login service did not answer. Try again."))}
+async function klcWaitSaved(ms){clearTimeout(pushT);if(dirty)doPush();const t=Date.now();while(Date.now()-t<(ms||20000)){if(!dirty&&!pushing)return true;await new Promise(r=>setTimeout(r,400))}return false}
+function klcSetPw(un){const u=db.staff.find(x=>x.user===un);if(!u)return;
+  const m=document.createElement("div");m.className="modal";m.setAttribute("role","dialog");m.setAttribute("aria-label","Set password");
+  m.innerHTML=`<div class="modal-box profile" style="grid-template-rows:auto 1fr"><div class="modal-head"><b>Set password: ${esc(u.name||u.user)}</b><button class="btn ghost sm" type="button" data-closemodal="1">Close</button></div>
+  <form style="padding:16px;display:grid;gap:12px;overflow:auto" id="spForm"><p class="hint" style="margin:0">${esc(u.user)} signs in with this password from now on. If the email has no login yet, it is made now.</p>
+  <label>New password<input id="spNew" type="password" autocomplete="new-password" minlength="12" required></label>
+  <label>Type it again<input id="spNew2" type="password" autocomplete="new-password" minlength="12" required></label>
+  <button class="btn" type="submit">Save password</button></form></div>`;
+  document.body.appendChild(m);m.addEventListener("click",e=>{if(e.target===m||e.target.closest("[data-closemodal]"))m.remove()});
+  m.querySelector("#spForm").addEventListener("submit",async e=>{e.preventDefault();const a=m.querySelector("#spNew").value,b=m.querySelector("#spNew2").value,btn=e.target.querySelector("button[type=submit]");
+    if(a.length<12){toast("The password must be at least 12 characters");return}if(a!==b){toast("The two passwords do not match");return}
+    btn.disabled=true;btn.textContent="Saving…";
+    try{try{await klcStaffFn("setpw",u.user,a);toast("Password changed for "+u.user)}catch(er){if(/no login yet/.test(er.message)){await klcStaffFn("create",u.user,a);toast("Login made for "+u.user)}else throw er}m.remove()}
+    catch(er){toast(er.message);btn.disabled=false;btn.textContent="Save password"}})}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-usetpw]");if(b&&can("admin"))klcSetPw(b.dataset.usetpw)});
+$("#staffForm").addEventListener("submit",async e=>{e.preventDefault();const u=$("#sfUser").value.trim().toLowerCase(),pw=($("#sfPass")||{}).value||"";
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(u)){toast("Enter a valid email");return}
   if(db.staff.some(x=>x.user===u)){toast("This username is already taken");return}
-  const cs=[...document.querySelectorAll('[name=sfc]:checked')].map(x=>x.value);
-  db.staff.push({user:u,name:$("#sfName").value.trim(),role:$("#sfRole").value,active:true,cities:cs});save();e.target.reset();pAdmin();toast(`User ${u} added${cs.length?" for "+cs.join(", "):" for all cities"}`)});
+  if(pw&&pw.length<12){toast("The password must be at least 12 characters");return}
+  const cs=[...document.querySelectorAll('[name=sfc]:checked')].map(x=>x.value),btn=e.target.querySelector("button[type=submit]");
+  db.staff.push({user:u,name:$("#sfName").value.trim(),role:$("#sfRole").value,active:true,cities:cs});save();e.target.reset();pAdmin();
+  if(!pw){toast(`User ${u} added${cs.length?" for "+cs.join(", "):" for all cities"}`);return}
+  btn.disabled=true;btn.textContent="Making the login…";
+  try{if(!await klcWaitSaved())throw new Error("The staff list is not saved online yet, so the login was not made. Use Set password once it is saved.");
+    await klcStaffFn("create",u,pw);toast(`User ${u} added and can sign in now`)}
+  catch(er){toast(`User ${u} added, but the login was not made: ${er.message}`)}
+  finally{btn.disabled=false;btn.textContent="Create staff account"}});
 function openCityEditor(un){
   const u=db.staff.find(x=>x.user===un);if(!u)return;
   const m=document.createElement("div");m.className="modal";m.setAttribute("role","dialog");m.setAttribute("aria-label","Inbox cities");
@@ -6747,13 +6779,21 @@ async function klcPull(tok){const j=await klcRpc(tok,"klc_pull");klcNoStaff=!!(j
 function docOf(d){const o={};Object.keys(d).forEach(k=>{if(k!=="bilties")o[k]=d[k]});return o}
 function cleanBilties(){window.biltyClean=new Map((db.bilties||[]).filter(b=>b&&b.id!=null).map(b=>[String(b.id),JSON.stringify(b)]))}
 async function btMaxStamp(tok){const r=await fetch(BT_REST+"?select=updated_at&order=updated_at.desc&limit=1",{headers:sbH(tok)});if(!r.ok)throw new Error("bstamp");const j=await r.json();return j.length?j[0].updated_at:null}
-async function pullBilties(tok){let all=[];for(let off=0;;off+=1000){const r=await fetch(BT_REST+"?in_state=is.true&select=data&order=ord.asc,id.asc&limit=1000&offset="+off,{headers:sbH(tok)});if(!r.ok)throw new Error("bread");const j=await r.json();all=all.concat(j.map(x=>x.data));if(j.length<1000)break}return all}
+/* 31 Dec 2026: the first page also tells how many bilties there are, then the other pages load at the same time */
+async function pullBilties(tok){const U=off=>BT_REST+"?in_state=is.true&select=data&order=ord.asc,id.asc&limit=1000&offset="+off;
+  const r0=await fetch(U(0),{headers:{...sbH(tok),Prefer:"count=exact"}});if(!r0.ok)throw new Error("bread");const j0=await r0.json();
+  const tot=+String(r0.headers.get("content-range")||"").split("/")[1]||0;let all=j0.map(x=>x.data);if(j0.length<1000)return all;
+  const offs=[];for(let off=1000;off<Math.max(tot,2000);off+=1000)offs.push(off);
+  const parts=await Promise.all(offs.map(off=>fetch(U(off),{headers:sbH(tok)}).then(r=>{if(!r.ok)throw new Error("bread");return r.json()})));
+  parts.forEach(j=>{all=all.concat(j.map(x=>x.data))});
+  for(let off=1000+offs.length*1000,last=parts.length?parts[parts.length-1].length:0;last===1000;off+=1000){const r=await fetch(U(off),{headers:sbH(tok)});if(!r.ok)throw new Error("bread");const j=await r.json();all=all.concat(j.map(x=>x.data));last=j.length}
+  return all}
 async function syncPull(quiet){
   const tok=await sbToken();if(!tok)return false;klcNoStaff=false;
   try{
-    const bs=await btMaxStamp(tok);
-    const j=await klcPull(tok);
-    {const d=j.data;delete d.bilties;d.bilties=await pullBilties(tok);db=Object.assign(seed(),d);dbStamp=j.updated_at}
+    /* 31 Dec 2026: the main record and the bilties load at the same time */
+    const [bs,j,bl]=await Promise.all([btMaxStamp(tok),klcPull(tok),pullBilties(tok)]);
+    {const d=j.data;delete d.bilties;d.bilties=bl;db=Object.assign(seed(),d);dbStamp=j.updated_at}
     btStamp=bs;fixStaff();syncOK=true;window.__klcSyncAt=Date.now();window.dbClean=JSON.stringify(db);docClean=JSON.stringify(docOf(db));cleanBilties();fixRoles();return true
   }catch(e){if(klcNoStaff)toast("This account is switched off or has no role yet. Ask the admin.");else if(!quiet)toast("Could not reach the online data. Check the internet.");return false}
 }
