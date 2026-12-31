@@ -2252,6 +2252,7 @@ body:has(#v-track.resonly:not([hidden])) .footer,body:has(#v-track.resonly:not([
 <!-- ============ KLC PANEL ============ -->
 <section class="view" id="v-panel" hidden>
   <div id="kpLoginHead">
+    <img id="kpLoginLogo" src="/klc-logo.webp" alt="KLC" width="84" height="84">
     <div class="eyebrow">Kashaf Lasani Cargo Services · staff only</div>
     <h1>KLC Panel</h1>
   </div>
@@ -8981,4 +8982,15 @@ document.addEventListener("click",function(e){var b=e.target.closest&&e.target.c
 b.addEventListener("click",function(){var o=!v.classList.contains("req-open");v.classList.toggle("req-open",o);b.setAttribute("aria-expanded",o?"true":"false");
 if(o){var box=document.getElementById("accReqBox");setTimeout(function(){try{box.scrollIntoView({behavior:"smooth",block:"start"})}catch(e){box.scrollIntoView()}},40)}});})();
 </script>
+<style id="klc-login-center">
+/* Staff sign-in: one box in the middle of the screen (only while signed out) */
+#kpLoginLogo{display:block;width:84px;height:84px;object-fit:contain;margin:0 auto 10px}
+#v-panel:not([hidden]):has(>#lockForm:not([hidden])){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;min-height:100vh;min-height:100dvh;margin-block:0;padding-block:16px;box-sizing:border-box}
+#v-panel>#kpLoginHead:not([hidden]){text-align:center;margin:0}
+#v-panel>#kpLoginHead h1{margin-bottom:0}
+#v-panel>#lockForm:not([hidden]){width:100%;max-width:420px;margin:0;box-sizing:border-box}
+body:has(#v-panel:not([hidden])>#lockForm:not([hidden])),.wrap:has(#v-panel:not([hidden])>#lockForm:not([hidden])){padding-block:0!important}
+@media(max-width:480px){#v-panel>#kpLoginHead .eyebrow{font-size:10px;letter-spacing:.08em}}
+@media(max-height:720px){#v-panel:not([hidden]):has(>#lockForm:not([hidden])){gap:10px;padding-block:8px}#kpLoginLogo{width:56px;height:56px;margin-bottom:4px}#v-panel>#lockForm:not([hidden]){gap:10px;padding-block:14px}}
+</style>
 </body></html>
