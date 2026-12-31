@@ -2934,6 +2934,8 @@ function payDetails(p){
 const cleanDesc=d=>String(d||"").replace(/\s+(City:|Bank\b|Chq\b|Name:|Customer:).*$/i,"").trim();
 const dcTxt=n=>n<0?`${rs(-n)} Cr`:`${rs(n)} Dr`;
 const payCounts=p=>!(p.method==="Cheque"&&p.chqStatus==="Bounced");
+/* 31 Dec 2026: a SmartCargo ledger row "RCP n" is the same money as a receipt imported from the RCP PDF (payment with rcp n), so it is counted once */
+function lentRcpDup(x){const m=String(x&&x.ref||"").replace(/\s+/g," ").trim().match(/^RCP\s*(\S+)$/i);if(!m||!(+x.cr>0))return false;return (db.payments||[]).some(p=>p&&p.acct===x.acct&&p.rcp!=null&&String(p.rcp)===m[1])}
 function ledger(code,period){
   const e=[];
   db.bilties.filter(b=>b.acct===code).forEach(b=>{
@@ -2947,7 +2949,7 @@ function ledger(code,period){
     if(+p.disc>0)e.push({d:p.date,type:"Discount",desc:"Discount allowed against receipt",ref:p.id,mode:"",dr:0,cr:+p.disc,adj:true,...(own?{pid:p.id,p}:{})});
     if(+p.tax>0)e.push({d:p.date,type:"Tax deduction",desc:"Tax deducted by customer against receipt",ref:p.id,mode:"",dr:0,cr:+p.tax,adj:true,...(own&&!(+p.disc>0)?{pid:p.id,p}:{})})});
   const invs=(db.invoices||[]).filter(v=>v.acct===code&&v.iso),invN=new Set(invs.map(v=>bnum(v.id)));
-  (db.lent||[]).filter(x=>x.acct===code).forEach(x=>{if((x.type==="Bilty"||x.type==="BOK")&&invN.has(bnum(x.ref)))return;e.push({lid:x.id,lent:x,d:x.d,type:x.type,desc:x.type==="Bilty"?cleanDesc(x.desc):x.desc,ref:x.ref||"",mode:x.mode||"",dr:+x.dr||0,cr:+x.cr||0})});
+  (db.lent||[]).filter(x=>x.acct===code).forEach(x=>{if((x.type==="Bilty"||x.type==="BOK")&&invN.has(bnum(x.ref)))return;if(lentRcpDup(x))return;e.push({lid:x.id,lent:x,d:x.d,type:x.type,desc:x.type==="Bilty"?cleanDesc(x.desc):x.desc,ref:x.ref||"",mode:x.mode||"",dr:+x.dr||0,cr:+x.cr||0})});
   {const have=new Set((db.bilties||[]).filter(b=>b.acct===code).map(b=>bnum(b.id)));
    invs.filter(v=>!have.has(bnum(v.id))).forEach(v=>e.push({d:v.iso,type:"Bilty",desc:`${v.from} → ${v.to}${v.items?", "+v.items:""}`,ref:v.id,mode:"",dr:+v.total||0,cr:0,invid:v.id}))}
   for(let i=e.length-1;i>=0;i--)if(e[i]._skip)e.splice(i,1);
@@ -3419,13 +3421,13 @@ function rcpView(k){
   document.body.appendChild(ov)}
 function rcpAttach(k){const r=rcpOf(k);if(!r)return;
   const inp=document.createElement("input");inp.type="file";inp.accept="image/*,application/pdf";
-  inp.onchange=async()=>{const f=inp.files[0];if(!f)return;const x=await readProof(f);if(!x)return;r.o.file=x.file;r.o.fname=x.fname;save();renderPanel();toast("File attached to "+r.ref)};inp.click()}
+  inp.onchange=async()=>{const f=inp.files[0];if(!f)return;const x=await readProof(f);if(!x)return;const r2=rcpOf(k)||r;r2.o.file=x.file;r2.o.fname=x.fname;save();renderPanel();toast("File attached to "+r.ref)};inp.click()}
 document.addEventListener("click",e=>{
   const v=e.target.closest("[data-rview]");if(v){rcpView(v.dataset.rview);return}
   const a=e.target.closest("[data-rattach]");if(a&&!a.closest(".rcpv"))rcpAttach(a.dataset.rattach)});
 document.addEventListener("submit",async e=>{
   if(e.target.id!=="accPinForm")return;e.preventDefault();
-  const old=$("#cpOld").value.trim(),nw=$("#cpNew").value,nw2=$("#cpNew2").value,msg=$("#cpMsg");
+  const old=$("#cpOld").value.trim(),nw=$("#cpNew").value.trim(),nw2=$("#cpNew2").value.trim(),msg=$("#cpMsg");
   if(nw.length<8||!/[A-Za-z]/.test(nw)||!/\d/.test(nw)){msg.textContent="The new password needs at least 8 characters, with letters and numbers.";return}
   if(nw!==nw2){msg.textContent="The two new passwords do not match.";return}
   if(nw===old){msg.textContent="The new password is the same as the old one.";return}
@@ -3541,7 +3543,7 @@ function osOf(code){return (db.outstanding||[]).filter(o=>o.acct===code).sort((a
 function osState(o){
   if(!o)return null;let paid=0;
   (db.payments||[]).filter(p=>p.acct===o.acct&&payCounts(p)&&(p.at?p.at>=o.upAt:String(p.date).slice(0,10)>o.to)).forEach(p=>{paid+=(+p.amount||0)+(+p.disc||0)+(+p.tax||0)});
-  (db.lent||[]).filter(x=>x.acct===o.acct&&+x.cr>0&&x.type!=="Bilty"&&x.type!=="BOK"&&String(x.d).slice(0,10)>o.to).forEach(x=>{paid+=+x.cr});
+  (db.lent||[]).filter(x=>x.acct===o.acct&&+x.cr>0&&x.type!=="Bilty"&&x.type!=="BOK"&&String(x.d).slice(0,10)>o.to&&!lentRcpDup(x)).forEach(x=>{paid+=+x.cr});
   const rem=o.cleared?0:Math.max(0,(+o.total||0)-paid);
   return{paid,rem,done:rem<=0,days:Math.max(0,Math.floor((Date.now()-new Date(o.upAt).getTime())/864e5))}
 }
@@ -5745,18 +5747,19 @@ async function kLoadFile(base,fi){
 }
 function kFileMsg(m,base,mine,who,when){
   const fi=m.file||{},img=/^image\//.test(fi.type),vid=/^video\//.test(fi.type),key=base+"/"+fi.id;
-  return `<div class="cb-msg ${mine?"me":"them"}"><div class="cb-b cb-file" data-kf="${esc(base)}|${esc(fi.id)}|${esc(fi.name)}|${esc(fi.type)}|${fi.parts||1}">
+  return `<div class="cb-msg ${mine?"me":"them"}"><div class="cb-b cb-file" data-kf="${esc(base)}|${esc(fi.id)}|${esc(fi.name)}|${esc(fi.type)}|${Math.min(200,Math.max(1,parseInt(fi.parts,10)||1))}">
     ${img?`<button type="button" class="kf-img" data-kfopen="1" aria-label="Open ${esc(fi.name)}"><span class="kf-ph">🖼️ Loading picture…</span></button>`:vid?`<button type="button" class="kf-vid" data-kfplay="1">▶️ Play video</button>`:""}
     <div class="kf-row"><span class="kf-ic">${kIcon(fi.type,fi.name)}</span><span class="kf-n"><b>${esc(fi.name||"File")}</b><small>${esc(kSize(fi.size||0))}</small></span><button type="button" class="btn ghost sm" data-kfsave="1">Save</button></div>
   </div><small>${esc(who)}${esc(when)}</small></div>`;
 }
+function kfSplit(s){const p=String(s||"").split("|");const parts=p.pop(),type=p.pop();return [p[0],p[1],p.slice(2).join("|"),type,parts]}
 function kHydrate(){
-  document.querySelectorAll('.cb-file[data-kf]:not([data-kh])').forEach(el=>{el.dataset.kh="1";const [base,id,name,type,parts]=el.dataset.kf.split("|");
+  document.querySelectorAll('.cb-file[data-kf]:not([data-kh])').forEach(el=>{el.dataset.kh="1";const [base,id,name,type,parts]=kfSplit(el.dataset.kf);
     if(/^image\//.test(type)){kLoadFile(base,{id,type,parts:+parts}).then(r=>{const b=el.querySelector(".kf-img");if(b)b.innerHTML=`<img src="${r.url}" alt="${esc(name)}">`}).catch(()=>{const b=el.querySelector(".kf-ph");if(b)b.textContent="Picture could not load"})}});
 }
 new MutationObserver(()=>kHydrate()).observe(document.body,{childList:true,subtree:true});
 document.addEventListener("click",async e=>{
-  const el=e.target.closest(".cb-file");if(!el)return;const [base,id,name,type,parts]=el.dataset.kf.split("|"),fi={id,type,parts:+parts};
+  const el=e.target.closest(".cb-file");if(!el)return;const [base,id,name,type,parts]=kfSplit(el.dataset.kf),fi={id,type,parts:+parts};
   if(e.target.closest("[data-kfplay]")){const b=e.target.closest("[data-kfplay]");b.textContent="Loading video…";try{const r=await kLoadFile(base,fi);b.outerHTML=`<video controls playsinline src="${r.url}"></video>`}catch(err){b.textContent="Video could not load"}return}
   if(e.target.closest("[data-kfopen]")){try{const r=await kLoadFile(base,fi);const m=document.createElement("div");m.className="modal kf-view";m.innerHTML=`<div class="kf-box"><img src="${r.url}" alt="${esc(name)}"><div class="inline-actions"><button class="btn" type="button" data-kfsave2="1">Save</button><button class="btn ghost" type="button" data-closemodal="1">Close</button></div></div>`;document.body.appendChild(m);
       m.addEventListener("click",ev=>{if(ev.target===m||ev.target.closest("[data-closemodal]"))m.remove();if(ev.target.closest("[data-kfsave2]"))kSave(r.blob,name)})}catch(err){toast("Could not open the picture")}return}
@@ -6534,7 +6537,7 @@ document.addEventListener("click",e=>{
   else if(d.bookacct){const c=accClient;if(c){$("#bAcct").value=c.code;const dt=$("#bAcct").closest("details");if(dt)dt.open=true;if(!$("#bSender").value)$("#bSender").value=c.name;if(!$("#bSPhone").value)$("#bSPhone").value=fmtPhone(c.phone);show("bbook");bEstimate()}}
   else if(d.newpin){const c=clientOf(d.newpin);if(c){c.pin=genPin();delete c.pwh;save();pAcct();toast(`New PIN for ${c.code}: ${c.pin}. Send it to the customer on WhatsApp.`)}}
   else if(d.chpin){const f=$("#accPinForm");if(f){f.hidden=!f.hidden;if(!f.hidden)$("#cpOld").focus()}}
-  else if(d.acclogout){acctTab="ledger";acctOpen="";acctShow=false;if(accClient){const k=accClient.code;["bilties","payments","vreqs","lent","invoices","outstanding","clients"].forEach(x=>{db[x]=(db[x]||[]).filter(r=>(r.acct||r.code)!==k)})}accClient=null;accKey=null;$("#accCode").value="";$("#accPhone").value="";$("#accPin").value="";wipeDevice();location.reload();return}
+  else if(d.acclogout){acctTab="ledger";acctOpen="";acctShow=false;if(accClient&&!syncOK){const k=accClient.code;["bilties","payments","vreqs","lent","invoices","outstanding","clients"].forEach(x=>{db[x]=(db[x]||[]).filter(r=>(r.acct||r.code)!==k)})}accClient=null;accKey=null;$("#accCode").value="";$("#accPhone").value="";$("#accPin").value="";wipeDevice();location.reload();return}
   else if(d.delin!==undefined){const r0=db.inland.rows[+d.delin];askConfirm({title:"Are you sure you want to remove this route?",body:`<p class="cfn"><b>${esc(r0?rname(r0):"")}</b></p><p>Its customer, company and cost rates are deleted.</p>`,onYes:()=>{const i=db.inland.rows.indexOf(r0);if(i>=0)db.inland.rows.splice(i,1);save();pRates()}})}
   else if(d.delsea!==undefined){const r0=db.sea.rows[+d.delsea];askConfirm({title:"Are you sure you want to remove this rate?",body:`<p class="cfn"><b>${esc(r0?(r0.p+" "+(r0.l||"")):"")}</b></p><p>This sea freight rate is deleted.</p>`,onYes:()=>{const i=db.sea.rows.indexOf(r0);if(i>=0)db.sea.rows.splice(i,1);save();pRates()}})}
   else if(d.delnews){const n0=db.news.find(n=>n.id==d.delnews);askConfirm({title:"Are you sure you want to delete this post?",body:`<p class="cfn"><b>${esc((n0&&n0.title)||"Poster")}</b></p><p>It will be removed from the News & Updates page.</p>`,onYes:()=>{db.news=db.news.filter(n=>n.id!=d.delnews);save();pNews();toast("Post deleted")}})}
@@ -6685,7 +6688,7 @@ document.addEventListener("click",ev=>{const b=ev.target.closest("#subtabs .chip
 if(FLEET_APP){setTimeout(()=>show("panel"),300);try{const h=document.querySelector("#kpLoginHead h1");if(h)h.textContent="KLC Fleet";const e=document.querySelector("#kpLoginHead .eyebrow");if(e)e.textContent="Kashaf Lasani Cargo Services · fleet management";const t=document.querySelector(".kp-title");if(t)t.textContent="KLC Fleet"}catch(e){}}
 try{if(sessionStorage.getItem("klc-go-panel")){sessionStorage.removeItem("klc-go-panel");setTimeout(()=>show("panel"),400)}}catch(e){}
 /* public News & Updates: staff data is private, so customers read it through the public_news function */
-window.klcNewsP=(async function pubNews(){try{if(sbGet())return;const r=await fetch(SB_URL+"/rest/v1/rpc/public_news",{method:"POST",headers:sbH(),body:"{}"});if(!r.ok)return;const j=await r.json();if(!j||!Array.isArray(j.news))return;db.news=j.news;db.ports=Array.isArray(j.ports)?j.ports:[];db.portsUpdated=j.portsUpdated||"";db.vessels=Array.isArray(j.vessels)?j.vessels:[];db.vesselsUpdated=j.vesselsUpdated||"";renderRates()}catch(e){}})();
+window.klcNewsP=(async function pubNews(){try{if(sbGet()&&syncOK)return;const r=await fetch(SB_URL+"/rest/v1/rpc/public_news",{method:"POST",headers:sbH(),body:"{}"});if(!r.ok)return;const j=await r.json();if(!j||!Array.isArray(j.news))return;db.news=j.news;db.ports=Array.isArray(j.ports)?j.ports:[];db.portsUpdated=j.portsUpdated||"";db.vessels=Array.isArray(j.vessels)?j.vessels:[];db.vesselsUpdated=j.vesselsUpdated||"";renderRates()}catch(e){}})();
 if(false)syncPull(true).then(ok=>{if(ok){renderPanel()}else{toast("Online data not reachable. Showing the last saved copy.")}});
 (function(){const h=location.hash||"";if(/type=recovery/.test(h)&&/access_token=/.test(h)){const p=new URLSearchParams(h.slice(1));
   sbSet({access_token:p.get("access_token"),refresh_token:p.get("refresh_token"),expires_in:+p.get("expires_in")||3600});

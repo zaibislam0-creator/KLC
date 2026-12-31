@@ -1526,7 +1526,7 @@ header.top{background:var(--white)!important;border-bottom:1px solid var(--borde
 [id^="p-"]>.panel tbody tr:nth-child(even) td{background:rgba(31,27,26,.035)}
 [id^="p-"]>.panel h2,[id^="p-"]>.panel h3{color:var(--sec,#7D1A1F)}
 </style>
-<style id="klc-rep-fit">#p-reports,#p-reports>.panel{min-width:0;max-width:100%}#p-reports>.panel{grid-template-columns:minmax(0,1fr)}#p-reports #rpOut{overflow-x:auto}</style></head><body>
+<style id="klc-rep-fit">#p-reports,#p-reports>.panel{min-width:0;max-width:100%}#p-reports>.panel{grid-template-columns:minmax(0,1fr)}#p-reports #rpOut{overflow-x:auto}</style><style id="klc-cplace">.cplace{font-size:13px;color:var(--muted)}.cmore{font-size:13.5px;color:var(--muted);padding:2px 2px 4px}.cmore b{color:var(--ink)}.cmore a{color:var(--ink);font-weight:600;text-decoration:underline;white-space:nowrap}</style></head><body>
 <header class="top">
   <div class="bar">
     <div class="brand" data-go="track" aria-label="Kashaf Lasani Cargo Services, go to the Home page"><img data-imgkey="k1" src="https://kashaflasanicargo.com/klc-logo.webp" alt="KLC logo"><div class="wm"><div><i>KLC</i> · Kashaf Lasani Cargo Services</div><span>Bilty tracking · Booking · Ledger</span></div></div>
@@ -2932,6 +2932,8 @@ function payDetails(p){
 const cleanDesc=d=>String(d||"").replace(/\s+(City:|Bank\b|Chq\b|Name:|Customer:).*$/i,"").trim();
 const dcTxt=n=>n<0?`${rs(-n)} Cr`:`${rs(n)} Dr`;
 const payCounts=p=>!(p.method==="Cheque"&&p.chqStatus==="Bounced");
+/* 31 Dec 2026: a SmartCargo ledger row "RCP n" is the same money as a receipt imported from the RCP PDF (payment with rcp n), so it is counted once */
+function lentRcpDup(x){const m=String(x&&x.ref||"").replace(/\s+/g," ").trim().match(/^RCP\s*(\S+)$/i);if(!m||!(+x.cr>0))return false;return (db.payments||[]).some(p=>p&&p.acct===x.acct&&p.rcp!=null&&String(p.rcp)===m[1])}
 function ledger(code,period){
   const e=[];
   db.bilties.filter(b=>b.acct===code).forEach(b=>{
@@ -2945,7 +2947,7 @@ function ledger(code,period){
     if(+p.disc>0)e.push({d:p.date,type:"Discount",desc:"Discount allowed against receipt",ref:p.id,mode:"",dr:0,cr:+p.disc,adj:true,...(own?{pid:p.id,p}:{})});
     if(+p.tax>0)e.push({d:p.date,type:"Tax deduction",desc:"Tax deducted by customer against receipt",ref:p.id,mode:"",dr:0,cr:+p.tax,adj:true,...(own&&!(+p.disc>0)?{pid:p.id,p}:{})})});
   const invs=(db.invoices||[]).filter(v=>v.acct===code&&v.iso),invN=new Set(invs.map(v=>bnum(v.id)));
-  (db.lent||[]).filter(x=>x.acct===code).forEach(x=>{if((x.type==="Bilty"||x.type==="BOK")&&invN.has(bnum(x.ref)))return;e.push({lid:x.id,lent:x,d:x.d,type:x.type,desc:x.type==="Bilty"?cleanDesc(x.desc):x.desc,ref:x.ref||"",mode:x.mode||"",dr:+x.dr||0,cr:+x.cr||0})});
+  (db.lent||[]).filter(x=>x.acct===code).forEach(x=>{if((x.type==="Bilty"||x.type==="BOK")&&invN.has(bnum(x.ref)))return;if(lentRcpDup(x))return;e.push({lid:x.id,lent:x,d:x.d,type:x.type,desc:x.type==="Bilty"?cleanDesc(x.desc):x.desc,ref:x.ref||"",mode:x.mode||"",dr:+x.dr||0,cr:+x.cr||0})});
   {const have=new Set((db.bilties||[]).filter(b=>b.acct===code).map(b=>bnum(b.id)));
    invs.filter(v=>!have.has(bnum(v.id))).forEach(v=>e.push({d:v.iso,type:"Bilty",desc:`${v.from} → ${v.to}${v.items?", "+v.items:""}`,ref:v.id,mode:"",dr:+v.total||0,cr:0,invid:v.id}))}
   for(let i=e.length-1;i>=0;i--)if(e[i]._skip)e.splice(i,1);
@@ -3187,14 +3189,14 @@ const BILTY_SAY=[(b)=>`Booked at the ${b.from} office. It will leave soon.`,(b)=
 const BILTY_IC=["📦","🚚","🚚","🏢","✅"];
 function biltyCard(b){
   const steps=STATUSES.map((s,i)=>`<div class="step ${i<b.status?"done":i===b.status?"now":""}"><div class="dot"></div>${s}<small>${b.hist[i]&&(i>=b.status||b.hist[i]!==b.hist[i+1])?fmt(b.hist[i]):"—"}</small></div>`).join("");
-  const a=b.arrival&&b.status>=3?b.arrival:null;
+  const a=b.arrival&&(b.status>=3||b.arrival.phone)?b.arrival:null; /* station contact shows as soon as the challan has a station, also while In Transit */
   const ph=a?.phone||"",who=a?.contact||"",wa=ph?`92${ph.slice(1)}`:"923006166561";
   const waText=encodeURIComponent(`Assalam o Alaikum. I am asking about bilty ${b.id} (${b.from} to ${b.to}).`);
   const contact=a?`<div class="contactbox arrived">
       <div class="lbl">Contact at destination</div>
-      <div class="cperson">${who?`<b>${esc(who)}</b>`:"<b>KLC office</b>"}${ph?` <span class="phone">${esc(fmtPhone(ph))}</span>`:""}</div>
+      ${b.status<3&&a.place?`<div class="cplace">${esc(a.place)}</div>`:""}<div class="cperson">${who?`<b>${esc(who)}</b>`:"<b>KLC office</b>"}${ph?` <span class="phone">${esc(fmtPhone(ph))}</span>`:""}</div>
       <div class="inline-actions">${ph?`<a class="btn sm wa" href="https://wa.me/${wa}?text=${waText}" target="_blank" rel="noopener">WhatsApp ${esc(who||"")}</a><a class="btn ghost sm" href="tel:+${wa}">Call</a><button class="btn ghost sm" type="button" data-copy="${esc(fmtPhone(ph))}">Copy number</button>`:`<a class="btn sm wa" href="https://wa.me/923006166561?text=${waText}" target="_blank" rel="noopener">WhatsApp KLC</a>`}</div>
-    </div>`
+    </div>${ph?`<div class="cmore">For further details: <b>KLC team</b> <a href="tel:+923006166561">0300-6166561</a> · <a href="https://wa.me/923006166561?text=${waText}" target="_blank" rel="noopener">WhatsApp</a></div>`:""}`
     :`<div class="contactbox">
       <div class="lbl">Questions about this bilty?</div>
       <div class="cperson"><b>KLC team</b> <span class="phone">0300-6166561</span></div>
@@ -3415,13 +3417,13 @@ function rcpView(k){
   document.body.appendChild(ov)}
 function rcpAttach(k){const r=rcpOf(k);if(!r)return;
   const inp=document.createElement("input");inp.type="file";inp.accept="image/*,application/pdf";
-  inp.onchange=async()=>{const f=inp.files[0];if(!f)return;const x=await readProof(f);if(!x)return;r.o.file=x.file;r.o.fname=x.fname;save();renderPanel();toast("File attached to "+r.ref)};inp.click()}
+  inp.onchange=async()=>{const f=inp.files[0];if(!f)return;const x=await readProof(f);if(!x)return;const r2=rcpOf(k)||r;r2.o.file=x.file;r2.o.fname=x.fname;save();renderPanel();toast("File attached to "+r.ref)};inp.click()}
 document.addEventListener("click",e=>{
   const v=e.target.closest("[data-rview]");if(v){rcpView(v.dataset.rview);return}
   const a=e.target.closest("[data-rattach]");if(a&&!a.closest(".rcpv"))rcpAttach(a.dataset.rattach)});
 document.addEventListener("submit",async e=>{
   if(e.target.id!=="accPinForm")return;e.preventDefault();
-  const old=$("#cpOld").value.trim(),nw=$("#cpNew").value,nw2=$("#cpNew2").value,msg=$("#cpMsg");
+  const old=$("#cpOld").value.trim(),nw=$("#cpNew").value.trim(),nw2=$("#cpNew2").value.trim(),msg=$("#cpMsg");
   if(nw.length<8||!/[A-Za-z]/.test(nw)||!/\d/.test(nw)){msg.textContent="The new password needs at least 8 characters, with letters and numbers.";return}
   if(nw!==nw2){msg.textContent="The two new passwords do not match.";return}
   if(nw===old){msg.textContent="The new password is the same as the old one.";return}
@@ -3540,7 +3542,7 @@ function osOf(code){return (db.outstanding||[]).filter(o=>o.acct===code).sort((a
 function osState(o){
   if(!o)return null;let paid=0;
   (db.payments||[]).filter(p=>p.acct===o.acct&&payCounts(p)&&(p.at?p.at>=o.upAt:String(p.date).slice(0,10)>o.to)).forEach(p=>{paid+=(+p.amount||0)+(+p.disc||0)+(+p.tax||0)});
-  (db.lent||[]).filter(x=>x.acct===o.acct&&+x.cr>0&&x.type!=="Bilty"&&x.type!=="BOK"&&String(x.d).slice(0,10)>o.to).forEach(x=>{paid+=+x.cr});
+  (db.lent||[]).filter(x=>x.acct===o.acct&&+x.cr>0&&x.type!=="Bilty"&&x.type!=="BOK"&&String(x.d).slice(0,10)>o.to&&!lentRcpDup(x)).forEach(x=>{paid+=+x.cr});
   const rem=o.cleared?0:Math.max(0,(+o.total||0)-paid);
   return{paid,rem,done:rem<=0,days:Math.max(0,Math.floor((Date.now()-new Date(o.upAt).getTime())/864e5))}
 }
@@ -3590,6 +3592,7 @@ function renderOsPreview(){
 $("#impPreview").addEventListener("click",e=>{
   if(e.target.closest("#osCancel")){osData=null;$("#impPreview").innerHTML="";$("#impFile").value="";return}
   if(!e.target.closest("#osGo")||!osData)return;
+  {const bad=osData.blocks.filter((b,i)=>!b.ok&&(document.querySelector(`[data-oslink="${i}"]`)||{}).value);if(bad.length&&!window.__osForce){askConfirm({title:"Some totals do not match. Save anyway?",yes:"Yes, save anyway",body:`<p>For ${bad.map(b=>`<b>${esc(b.name)}</b>`).join(", ")} the bilties read from the PDF do not add up to the PDF's own total, so some may be missing.</p><p>Saving replaces the older statement of that account.</p>`,onYes:()=>{window.__osForce=true;const g=$("#osGo");if(g)g.click();window.__osForce=false}});return}}
   const D=osData,now=new Date().toISOString();let n=0;db.outstanding=db.outstanding||[];
   D.blocks.forEach((b,i)=>{const sel=document.querySelector(`[data-oslink="${i}"]`),ac=sel&&sel.value;if(!ac)return;
     db.outstanding=db.outstanding.filter(x=>x.acct!==ac);
@@ -4272,7 +4275,7 @@ function tvMaintItems(L){const mi=[];L.forEach(t=>{(t.mnt||[]).filter(r=>r.l||r.
 const tvTripKm=t=>{const a=tvN(t.km0),b=tvN(t.km1);return b>a?b-a:0};
 function tvFuel(L){let km=0,kmf=0,lt=0,ex=0;L.forEach(t=>{const k=tvTripKm(t),l=tvN(t.lt);km+=k;if(k)ex+=tvSum(t.exp);if(k&&l){kmf+=k;lt+=l}});return {km,lt,kmpl:lt?kmf/lt:0,cpk:km?ex/km:0}}
 function tvDrvStats(L){const o={};L.forEach(t=>{const n=t.driver||"";if(!n)return;const k=o[n]||(o[n]={n:0,i:0,e:0,km:0,kmf:0,lt:0,name:n});k.n++;k.i+=tvSum(t.inc);k.e+=tvSum(t.exp);const d=tvTripKm(t);k.km+=d;if(d&&tvN(t.lt)){k.kmf+=d;k.lt+=tvN(t.lt)}});return Object.values(o).sort((a,b)=>b.n-a.n)}
-function tvReminders(v,mi){const last={};mi.forEach(x=>{const k=last[x.c];if(!k||String(x.t.date||"")>String(k.t.date||""))last[x.c]=x});const odo=tvN(v.odometer),now=Date.now(),R={over:0,soon:1,ok:2};
+function tvReminders(v,mi){const last={};mi.forEach(x=>{const key=x.c+"|"+String(x.r.l||"").trim().toLowerCase(),k=last[key];if(!k||String(x.t.date||"")>String(k.t.date||""))last[key]=x});const odo=tvN(v.odometer),now=Date.now(),R={over:0,soon:1,ok:2};
   return Object.values(last).filter(x=>x.r.nd||tvN(x.r.nk)).map(({t,r,c})=>{const n=r.nd?flDays(String(r.nd).slice(0,10)):null,rem=tvN(r.nk)&&odo?tvN(r.nk)-odo:null;let st="ok";if((n!==null&&n<0)||(rem!==null&&rem<=0))st="over";else if((n!==null&&n<=15)||(rem!==null&&rem<=1000))st="soon";return {c,r,n,rem,st,t,odo}}).sort((a,b)=>R[a.st]-R[b.st])}
 const tvRemTxt=x=>[x.r.nd?"on "+new Date(x.r.nd).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})+(x.n<0?" (overdue by "+(-x.n)+" days)":x.n===0?" (today)":" (in "+x.n+" days)"):"",tvN(x.r.nk)?"at "+tvN(x.r.nk).toLocaleString("en-PK")+" km"+(x.rem!==null?(x.rem<=0?" (over by "+(-x.rem).toLocaleString("en-PK")+" km)":" ("+x.rem.toLocaleString("en-PK")+" km left)"):" (set the vehicle odometer to track this)"):""].filter(Boolean).join(" · ");
 const tvAgo=d=>{if(!d)return"";const n=Math.floor((Date.now()-new Date(d))/864e5);return n<1?"today":n<31?n+" days ago":n<365?(Math.round(n/30)===1?"1 month ago":Math.round(n/30)+" months ago"):(n/365).toFixed(1)+" years ago"};
@@ -4304,7 +4307,7 @@ function flTripVoucherHTML(v){
     form=`<div class="stform tvb" id="tvForm" data-id="${e?esc(e.id):""}">
     <div class="tvb-band"><div><small>${e?"Edit":"New"} trip voucher</small>${e?`<b>${esc(v.reg_no)}</b>`:`<select id="tvVehSel" aria-label="Vehicle for this trip">${vs.map(x=>`<option value="${esc(x.id)}"${x.id===v.id?" selected":""}>${esc(x.reg_no)}</option>`).join("")}</select>`}</div><div class="tvb-act"><button type="button" class="btn ghost sm tvb-w" data-tv="cancel">Cancel</button>${e?"":`<button type="button" class="btn ghost sm tvb-w" data-tv="save" data-next="1">Save and add next trip</button>`}<button type="button" class="btn sm tvb-s" data-tv="save" id="tvSave">Save voucher</button></div></div>
     ${pd.length?`<div class="tvb-box"><h4>Start from an imported challan (no trip yet)</h4><div class="tvb-picks">${pd.map(x=>`<button type="button" class="tvb-pick${pre.chl===String(x.c.no)?" on":""}" data-tvpick="${esc(x.c.no)}" data-iso="${esc(x.iso)}" data-from="${esc(x.c.from)}" data-to="${esc(x.c.to)}"><b>Challan ${esc(x.c.no)}</b><span>${esc(flFmtD(x.iso))} · ${esc(x.c.from)} → ${esc(x.c.to)}</span></button>`).join("")}</div></div>`:""}
-    <div class="fl-fm tvb-top">${flIn("tv_date","Trip date",t.date,"date")}${flIn("tv_from","From",t.from)}${flIn("tv_to","To",t.to)}<label>Driver<select name="tv_driver"><option value="">-</option>${[...new Set(dr.map(d=>d.full_name))].map(n=>`<option${t.driver===n?" selected":""}>${esc(n)}</option>`).join("")}</select></label>${flIn("tv_km0","Odometer at start (km)",t.km0,"number",'min="0" step="any"')}${flIn("tv_km1","Odometer at end (km)",t.km1,"number",'min="0" step="any"')}${flIn("tv_lt","Diesel filled (litres)",t.lt,"number",'min="0" step="any"')}</div>
+    <div class="fl-fm tvb-top">${flIn("tv_date","Trip date",t.date,"date")}${flIn("tv_from","From",t.from)}${flIn("tv_to","To",t.to)}<label>Driver<select name="tv_driver"><option value="">-</option>${(ns=>(t.driver&&!ns.includes(t.driver)?[t.driver,...ns]:ns))([...new Set(dr.map(d=>d.full_name))]).map(n=>`<option${t.driver===n?" selected":""}>${esc(n)}</option>`).join("")}</select></label>${flIn("tv_km0","Odometer at start (km)",t.km0,"number",'min="0" step="any"')}${flIn("tv_km1","Odometer at end (km)",t.km1,"number",'min="0" step="any"')}${flIn("tv_lt","Diesel filled (litres)",t.lt,"number",'min="0" step="any"')}</div>
     <div class="tvb-main"><div class="tvb-left">${grp("inc")}${grp("exp")}${grp("mnt")}</div><div class="tvb-side"><div id="tvTot" class="tvb-tot"></div>${grp("chl")}${grp("blt")}${tvN(t.maint)?`<p class="hint">Older maintenance amount without details: ${tvM(tvN(t.maint))}</p>`:""}${flIn("tv_note","Note",t.note)}</div></div></div>`}
   const miAll=tvMaintItems(L),cb=[];L.forEach(t=>{[["Challan",t.chl],["Bilty",t.blt]].forEach(([ty,A])=>(A||[]).filter(r=>r.l||r.d||r.f).forEach(r=>cb.push({t,r,ty})))});
   const cats=tvByCat(miAll),mi=FL.mc?miAll.filter(x=>x.c===FL.mc):miAll,miTot=mi.reduce((x,y)=>x+tvN(y.r.a),0);
@@ -4326,7 +4329,7 @@ function flTripVoucherHTML(v){
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:10px">${[["Times done",it.length],["Total cost",tvM(tot)],["Last done",la?(la.t.date?flFmtD(la.t.date):"-")+(la.t.date?" · "+tvAgo(la.t.date):""):"Never recorded"],["Last done by",la?(la.r.w||la.t.driver||"-"):"-"]].map(([k,x])=>`<div style="background:var(--chip);border-radius:10px;padding:10px 12px"><small class="hint" style="display:block">${k}</small><b>${esc(x)}</b></div>`).join("")}</div>
     ${rm.length?`<div style="border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:10px">${rm.map(x=>`<div style="${x.st==="over"?"color:var(--accent);font-weight:700":x.st==="soon"?"color:var(--amber);font-weight:600":""}">${x.st==="over"?"⛔ ":x.st==="soon"?"⏰ ":"✓ "}Next ${esc(P[1])} work due ${esc(tvRemTxt(x))}</div>`).join("")}</div>`:""}
     <div style="display:grid;gap:8px">${it.map(x=>svcRow(x,false)).join("")||'<p class="hint">Nothing recorded for '+esc(P[1])+' yet. Press Add '+esc(P[1])+' record.</p>'}</div></div>`};
-  const mon=tvMonthly(L).filter(x=>x.m!=="-"),mt=mon.reduce((o,x)=>({n:o.n+x.n,i:o.i+x.i,e:o.e+x.e,mt:o.mt+x.mt}),{n:0,i:0,e:0,mt:0}),cm=new Date().toISOString().slice(0,7),curM=mon.find(x=>x.m===cm)||{n:0,i:0,e:0,mt:0};
+  const mon=tvMonthly(L).filter(x=>x.m!=="-"),mt=mon.reduce((o,x)=>({n:o.n+x.n,i:o.i+x.i,e:o.e+x.e,mt:o.mt+x.mt}),{n:0,i:0,e:0,mt:0}),cm=flToday().slice(0,7),curM=mon.find(x=>x.m===cm)||{n:0,i:0,e:0,mt:0};
   const INCOME=`<div class="panel"><div class="ph"><h3>Income (month by month)</h3><button type="button" class="btn sm" data-tv="sec" data-s="vouch">+ Add trip voucher</button></div><p class="hint" style="margin:0 0 8px">Calculated from this vehicle's trip vouchers. Net after maintenance = income - expenses - maintenance.</p>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:10px">${[["This month income",tvM(curM.i),"var(--teal)"],["This month net after maintenance",tvM(curM.i-curM.e-curM.mt),curM.i-curM.e-curM.mt<0?"var(--accent)":"var(--teal)"],["Total income",tvM(mt.i),"var(--teal)"],["Total net after maintenance",tvM(mt.i-mt.e-mt.mt),mt.i-mt.e-mt.mt<0?"var(--accent)":"var(--teal)"]].map(([k,x,c])=>`<div style="background:var(--chip);border-radius:10px;padding:10px 12px"><small class="hint" style="display:block">${k}</small><b style="font-size:17px;color:${c}">${x}</b></div>`).join("")}</div>
     <div class="tbl-wrap"><table><thead><tr><th>Month</th><th class="num">Trips</th><th class="num">Income</th><th class="num">Expenses</th><th class="num">Maintenance</th><th class="num">Net after maintenance</th></tr></thead><tbody>${mon.map(x=>`<tr><td><b>${esc(tvMon(x.m))}</b></td><td class="num">${x.n}</td><td class="num">${tvM(x.i)}</td><td class="num">${tvM(x.e)}</td><td class="num">${tvM(x.mt)}</td><td class="num"><b style="color:${x.i-x.e-x.mt<0?"var(--accent)":"var(--teal)"}">${tvM(x.i-x.e-x.mt)}</b></td></tr>`).join("")||'<tr><td colspan="6" class="hint">No income recorded yet. Add a trip voucher.</td></tr>'}${mon.length?`<tr><td><b>Total</b></td><td class="num"><b>${mt.n}</b></td><td class="num"><b>${tvM(mt.i)}</b></td><td class="num"><b>${tvM(mt.e)}</b></td><td class="num"><b>${tvM(mt.mt)}</b></td><td class="num"><b>${tvM(mt.i-mt.e-mt.mt)}</b></td></tr>`:""}</tbody></table></div></div>`;
@@ -4334,7 +4337,7 @@ function flTripVoucherHTML(v){
   return {vouch:VOUCH,maint:MAINT,part,income:INCOME,cb:CB}}
 function tvRead(){
   const f=$("#tvForm");if(!f)return null;
-  const rd=k=>[...f.querySelectorAll("#tv_"+k+" .tv-row")].map(r=>({l:r.querySelector("[data-tvl]").value.trim(),a:(r.querySelector("[data-tva]")||{}).value||"",d:r.querySelector("[data-tvd]").value.trim(),c:(r.querySelector("[data-tvc]")||{}).value||"",k:(r.querySelector("[data-tvk]")||{}).value||"",nd:(r.querySelector("[data-tvnd]")||{}).value||"",nk:(r.querySelector("[data-tvnk]")||{}).value||"",w:((r.querySelector("[data-tvw]")||{}).value||"").trim(),wd:((r.querySelector("[data-tvwd]")||{}).value||"").trim()||undefined,sd:((r.querySelector("[data-tvsd]")||{}).value||"")||undefined,f:r.dataset.f||"",fn:r.dataset.fn||"",file:r.querySelector("[data-tvf]").files[0]||null})).filter(r=>k==="chl"||k==="blt"?(r.l||r.d||r.f||r.file):(tvN(r.a)||r.d||r.f||r.file));
+  const rd=k=>[...f.querySelectorAll("#tv_"+k+" .tv-row")].map(r=>({l:r.querySelector("[data-tvl]").value.trim(),a:(r.querySelector("[data-tva]")||{}).value||"",d:r.querySelector("[data-tvd]").value.trim(),c:(r.querySelector("[data-tvc]")||{}).value||"",k:(r.querySelector("[data-tvk]")||{}).value||"",nd:(r.querySelector("[data-tvnd]")||{}).value||"",nk:(r.querySelector("[data-tvnk]")||{}).value||"",w:((r.querySelector("[data-tvw]")||{}).value||"").trim(),wd:((r.querySelector("[data-tvwd]")||{}).value||"").trim()||undefined,sd:((r.querySelector("[data-tvsd]")||{}).value||"")||undefined,f:r.dataset.f||"",fn:r.dataset.fn||"",file:r.querySelector("[data-tvf]").files[0]||null})).filter(r=>k==="chl"||k==="blt"?(r.l||r.d||r.f||r.file):(tvN(r.a)||r.d||r.f||r.file||(k==="mnt"&&r.l&&(r.nd||tvN(r.nk)||tvN(r.k)))));
   return {date:f.querySelector('[name="tv_date"]').value,from:f.querySelector('[name="tv_from"]').value.trim(),to:f.querySelector('[name="tv_to"]').value.trim(),driver:f.querySelector('[name="tv_driver"]').value,note:f.querySelector('[name="tv_note"]').value.trim(),km0:f.querySelector('[name="tv_km0"]').value,km1:f.querySelector('[name="tv_km1"]').value,lt:f.querySelector('[name="tv_lt"]').value,inc:rd("inc"),exp:rd("exp").filter(r=>!tvIsVM(r)).map(tvPlain),mnt:rd("mnt").concat(rd("exp").filter(tvIsVM).map(tvVM)),chl:rd("chl"),blt:rd("blt")}}
 function tvTotals(){const t=tvRead(),el=$("#tvTot");if(!t||!el)return;const i=tvSum(t.inc),x=tvSum(t.exp),m=tvSum(t.mnt)+tvN((db.tripv.find(q=>q.id===$("#tvForm").dataset.id)||{}).maint);el.innerHTML=`<span>Total income: ${tvM(i)}</span><span>Total expenses (excl. maintenance): ${tvM(x)}</span><span style="color:var(--teal)">Net balance (before maintenance): ${tvM(i-x)}</span>${m?`<span>Maintenance: ${tvM(m)} · Net after maintenance: ${tvM(i-x-m)}</span>`:""}`}
 async function tvFile(path){
@@ -4391,7 +4394,7 @@ function tvSummaryHTML(v){
   <div><p class="hint" style="margin:0 0 4px"><b>Month by month</b></p><div class="tbl-wrap"><table><thead><tr><th>Month</th><th class="num">Trips</th><th class="num">Income</th><th class="num">Expenses</th><th class="num">Maint.</th><th class="num">Net</th></tr></thead><tbody>${mo.map(k=>`<tr><td>${esc(tvMon(k.m))}</td><td class="num">${k.n}</td><td class="num">${tvM(k.i)}</td><td class="num">${tvM(k.e)}</td><td class="num">${tvM(k.mt)}</td><td class="num"><b>${tvM(k.i-k.e-k.mt)}</b></td></tr>`).join("")}</tbody></table></div></div></div>`:""}${ds.length?`<p class="hint" style="margin:12px 0 4px"><b>Drivers on this vehicle (from trip vouchers)</b></p><div class="tbl-wrap"><table><thead><tr><th>Driver</th><th class="num">Trips</th><th class="num">Income</th><th class="num">Expenses</th><th class="num">Net</th><th class="num">Km</th><th class="num">Km/L</th></tr></thead><tbody>${ds.map(k=>`<tr><td><b>${esc(k.name)}</b></td><td class="num">${k.n}</td><td class="num">${tvM(k.i)}</td><td class="num">${tvM(k.e)}</td><td class="num">${tvM(k.i-k.e)}</td><td class="num">${k.km?Math.round(k.km).toLocaleString("en-PK"):"-"}</td><td class="num">${k.lt?(k.kmf/k.lt).toFixed(2):"-"}</td></tr>`).join("")}</tbody></table></div>`:""}</div>`}
 function vehReportPrint(v){
   const L=(db.tripv||[]).filter(t=>t.veh===v.id).sort((a,b)=>String(a.date||"").localeCompare(String(b.date||""))),mi=tvMaintItems(L).sort((a,b)=>String(a.t.date||"").localeCompare(String(b.t.date||""))),cats=tvByCat(mi);
-  const ti=L.reduce((x,t)=>x+tvSum(t.inc),0),te=L.reduce((x,t)=>x+tvSum(t.exp),0),tm=mi.reduce((x,y)=>x+tvN(y.r.a),0);
+  const ti=L.reduce((x,t)=>x+tvSum(t.inc),0),te=L.reduce((x,t)=>x+tvSum(t.exp),0),tm=mi.filter(x=>!tvOwn(x.r)).reduce((x,y)=>x+tvN(y.r.a),0);
   const logo=(document.querySelector(".brand img")||{}).src||"",nf=n=>"Rs. "+Math.round(n).toLocaleString("en-PK"),fd=d=>d?new Date(d).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}):"-";
   const drv=FL.vd.filter(x=>x.vehicle_id===v.id).sort((a,b)=>String(a.from_date||"").localeCompare(String(b.from_date||""))),docs=FL.docs.filter(d=>d.owner_type==="vehicle"&&d.vehicle_id===v.id&&d.status==="current");
   const kv=[["Registration",v.reg_no],["Name",v.name],["Category",v.category],["Make / Model",flMM(v).join(" ")],["Year",flYear(v)],["Colour",v.colour],["Chassis no.",v.chassis_no],["Engine no.",v.engine_no],["Odometer",v.odometer!=null?Number(v.odometer).toLocaleString("en-PK")+" km":""],["Ownership",v.ownership==="rented"?"Rented / leased":"Company-owned"]].filter(x=>x[1]).map(([k,x])=>`<div><small>${k}</small><b>${esc(x)}</b></div>`).join("");
@@ -4405,7 +4408,7 @@ table{width:100%;border-collapse:collapse;background:#fff;font-size:12px}th{back
 <h2>Vehicle details</h2><div class="kv">${kv}</div>
 <h2>Overall summary</h2><div class="sm"><div><small>Trip vouchers</small><b>${tvReal(L).length}</b></div><div><small>Income</small><b class="g">${nf(ti)}</b></div><div><small>Expenses</small><b class="e">${nf(te)}</b></div><div><small>Net before maintenance</small><b>${nf(ti-te)}</b></div><div><small>Maintenance</small><b>${nf(tm)}</b></div><div><small>Net after maintenance</small><b>${nf(ti-te-tm)}</b></div></div>
 ${tvAlerts(v).length?`<h2>Documents needing attention</h2><table><tr><th>Document</th><th>Expiry</th><th>Status</th></tr>${tvAlerts(v).map(({d,b})=>`<tr><td>${esc(d.doc_type)}</td><td>${fd(d.expiry_date)}</td><td>${b.n<0?"Expired "+(-b.n)+" days ago":b.n+" days left"}</td></tr>`).join("")}</table>`:""}
-<h2>Performance</h2><div class="sm"><div><small>Average income / trip</small><b>${nf(ti/(tvReal(L).length||1))}</b></div><div><small>Average expense / trip</small><b>${nf(te/(L.length||1))}</b></div><div><small>Average net / trip</small><b>${nf((ti-te-tm)/(L.length||1))}</b></div><div><small>Maintenance / income</small><b>${ti?(tm/ti*100).toFixed(1)+"%":"-"}</b></div>${tvFuel(L).km?`<div><small>Distance covered</small><b>${Math.round(tvFuel(L).km).toLocaleString("en-PK")} km</b></div>`:""}${tvFuel(L).kmpl?`<div><small>Diesel average</small><b>${tvFuel(L).kmpl.toFixed(2)} km/L</b></div>`:""}${tvFuel(L).cpk?`<div><small>Expense per km</small><b>${nf(tvFuel(L).cpk)}</b></div>`:""}</div>
+<h2>Performance</h2><div class="sm"><div><small>Average income / trip</small><b>${nf(ti/(tvReal(L).length||1))}</b></div><div><small>Average expense / trip</small><b>${nf(te/(tvReal(L).length||1))}</b></div><div><small>Average net / trip</small><b>${nf((ti-te-tm)/(tvReal(L).length||1))}</b></div><div><small>Maintenance / income</small><b>${ti?(tm/ti*100).toFixed(1)+"%":"-"}</b></div>${tvFuel(L).km?`<div><small>Distance covered</small><b>${Math.round(tvFuel(L).km).toLocaleString("en-PK")} km</b></div>`:""}${tvFuel(L).kmpl?`<div><small>Diesel average</small><b>${tvFuel(L).kmpl.toFixed(2)} km/L</b></div>`:""}${tvFuel(L).cpk?`<div><small>Expense per km</small><b>${nf(tvFuel(L).cpk)}</b></div>`:""}</div>
 ${tvReminders(v,mi).length?`<h2>Maintenance reminders</h2><table><tr><th>Type</th><th>Work</th><th>Next due</th><th>Status</th></tr>${tvReminders(v,mi).map(x=>`<tr><td>${esc(x.c)}</td><td>${esc(x.r.l||"")}</td><td>${esc(tvRemTxt(x))}</td><td>${{over:"Overdue",soon:"Due soon",ok:"OK"}[x.st]}</td></tr>`).join("")}</table>`:""}
 <h2>Month by month</h2><table><tr><th>Month</th><th class="n">Trips</th><th class="n">Income</th><th class="n">Expenses</th><th class="n">Maintenance</th><th class="n">Net</th></tr>${tvMonthly(L).map(k=>`<tr><td>${esc(tvMon(k.m))}</td><td class="n">${k.n}</td><td class="n">${nf(k.i)}</td><td class="n">${nf(k.e)}</td><td class="n">${nf(k.mt)}</td><td class="n">${nf(k.i-k.e-k.mt)}</td></tr>`).join("")||'<tr><td colspan="6">No trips.</td></tr>'}</table>
 <h2>Where the expenses go</h2><table><tr><th>Expense</th><th class="n">Amount</th><th class="n">% of income</th></tr>${tvExpHeads(L).map(([k,x])=>`<tr><td>${esc(k)}</td><td class="n">${nf(x)}</td><td class="n">${ti?(x/ti*100).toFixed(1)+"%":"-"}</td></tr>`).join("")||'<tr><td colspan="3">No expenses.</td></tr>'}</table>
@@ -4509,7 +4512,7 @@ document.addEventListener("click",async ev=>{
     if(!$("#tvForm").dataset.id&&d.inc.length){const miss=[!d.driver&&"driver"].filter(Boolean);if(miss.length){toast("Please fill the "+miss.join(", ")+" for this trip");const q=$("#tvForm").querySelector(!d.driver?'[name="tv_driver"]':!(tvN(d.km0)&&tvN(d.km1))?'[name="tv_km0"]':'[name="tv_lt"]');if(q){q.focus();q.scrollIntoView({block:"center"})}return}}
     if(typeof tvCanon==="function"){d.exp.forEach(r=>{r.l=tvCanon(r.l,"exp")});d.inc.forEach(r=>{r.l=tvCanon(r.l,"inc")})}
     const eid=$("#tvForm").dataset.id,vid=eid||"TV-"+Date.now().toString(36);FL.tvBusy=true;b.disabled=true;b.textContent="Saving…";
-    try{for(const g of [d.inc,d.exp,d.mnt,d.chl,d.blt])for(const r of g){if(r.file){b.textContent="Uploading bill…";r.f=await flUpload(vid,r.file);r.fn=r.file.name}delete r.file;r.a=tvN(r.a)||"";if(!r.d)delete r.d;if(!r.c)delete r.c;r.k=tvN(r.k)||"";if(!r.k)delete r.k;if(!r.nd)delete r.nd;if(!r.w)delete r.w;r.nk=tvN(r.nk)||"";if(!r.nk)delete r.nk;if(!r.f){delete r.f;delete r.fn}}}
+    try{for(const g of [d.inc,d.exp,d.mnt,d.chl,d.blt])for(const r of g){if(r.file){{const a0=tvN(d.km0),a1=tvN(d.km1);if(a0&&a1&&a1<=a0)throw new Error("End odometer must be more than the start odometer")}b.textContent="Uploading bill…";r.f=await flUpload(vid,r.file);r.fn=r.file.name}delete r.file;r.a=tvN(r.a)||"";if(!r.d)delete r.d;if(!r.c)delete r.c;r.k=tvN(r.k)||"";if(!r.k)delete r.k;if(!r.nd)delete r.nd;if(!r.w)delete r.w;r.nk=tvN(r.nk)||"";if(!r.nk)delete r.nk;if(!r.f){delete r.f;delete r.fn}}}
     catch(er){FL.tvBusy=false;b.disabled=false;b.textContent="Save voucher";toast(er.message||"The bill could not be uploaded. Please try again.");return}
     d.km0=tvN(d.km0)||"";d.km1=tvN(d.km1)||"";d.lt=tvN(d.lt)||"";
     if(d.km0&&d.km1&&d.km1<=d.km0){FL.tvBusy=false;b.disabled=false;b.textContent="Save voucher";toast("End odometer must be more than the start odometer");return}
@@ -4814,16 +4817,18 @@ async function flSaveDrv(f){
   else{o.id=flNext(FL.drv,"D-");o.created_by=me()?.user||null;await flPostNew("fleet_drivers","D-",o);flLog("create","driver",o.id,null);{const sm=await scanMsg(o.id);if(sm)FL.pendingMsg="Driver saved."+sm}
     const av=$("#flAsgV"),vid=av&&av.value;if(vid&&flPrimaryClash(vid,o.id,$("#flAsgR").value)){FL.pendingMsg="Driver saved. Not attached: "+flPrimaryClash(vid,o.id,$("#flAsgR").value)}else if(vid){const b={vehicle_id:vid,driver_id:o.id,role:$("#flAsgR").value,created_by:me()?.user||null},fd=$("#flAsgF").value;if(fd)b.from_date=fd;try{await flReq("fleet_vehicle_drivers",{method:"POST",body:b});flLog("assign","driver",o.id,{vehicle:vid})}catch(e){FL.pendingMsg="Driver saved, but not attached to the vehicle. Open the driver and press Assign."}}}}
 async function flSaveDoc(f){
-  const e=FL.edit||{},renew=!!e.renew;const ot=f.elements.owner_type.value;
+  let e=FL.edit||{},renew=!!e.renew;const ot=f.elements.owner_type.value;
   const o={owner_type:ot,vehicle_id:ot==="vehicle"?flStr(f.elements.vehicle_id.value):null,driver_id:ot==="driver"?flStr(f.elements.driver_id.value):null,doc_type:flStr(ot==="vehicle"?f.elements.doc_type_v.value:f.elements.doc_type_d.value),doc_no:flStr(f.elements.doc_no.value),authority:flStr(f.elements.authority.value),issue_date:flStr(f.elements.issue_date.value),expiry_date:flStr(f.elements.expiry_date.value),verification:f.elements.verification.value||"pending",remarks:flStr(f.elements.remarks.value),updated_by:me()?.user||null};
   if(!(ot==="vehicle"?o.vehicle_id:o.driver_id))throw new Error("Choose the "+ot+" this document belongs to.");if(!o.doc_type)throw new Error("Choose the document type.");
   if(o.issue_date&&o.expiry_date&&o.expiry_date<o.issue_date)throw new Error("Expiry date is before the issue date.");
+  /* 31 Dec 2026: an edit or renewal left open on another document (other driver, vehicle or type) never changes or retires that document */
+  if(e.id&&(e.owner_type!==o.owner_type||(e.vehicle_id||null)!==o.vehicle_id||(e.driver_id||null)!==o.driver_id||(renew&&e.doc_type!==o.doc_type))){e={};renew=false}
   const file=f.elements.file.files[0];
   if(e.id&&!renew){await flReq("fleet_documents?id=eq."+encodeURIComponent(e.id),{method:"PATCH",body:o});if(file){const p=await flUpload(e.id,file);await flReq("fleet_documents?id=eq."+encodeURIComponent(e.id),{method:"PATCH",body:{file_path:p}})}flLog("update","document",e.id,{type:o.doc_type});return}
   o.id=flNext(FL.docs,"DOC-");o.created_by=me()?.user||null;o.status="current";if(renew)o.replaces=e.id;
   await flPostNew("fleet_documents","DOC-",o);
-  if(file){try{const p=await flUpload(o.id,file);await flReq("fleet_documents?id=eq."+encodeURIComponent(o.id),{method:"PATCH",body:{file_path:p}})}catch(er){FL.pendingMsg="Document saved, but the file was not uploaded: "+er.message}}
-  if(renew)await flReq("fleet_documents?id=eq."+encodeURIComponent(e.id),{method:"PATCH",body:{status:"superseded",updated_by:me()?.user||null}});
+  let upFail=false;if(file){try{const p=await flUpload(o.id,file);await flReq("fleet_documents?id=eq."+encodeURIComponent(o.id),{method:"PATCH",body:{file_path:p}})}catch(er){upFail=true;FL.pendingMsg="Document saved, but the file was not uploaded: "+er.message+(renew?". The old copy is kept as current until the new file is uploaded.":"")}}
+  if(renew&&!upFail)await flReq("fleet_documents?id=eq."+encodeURIComponent(e.id),{method:"PATCH",body:{status:"superseded",updated_by:me()?.user||null}});
   flLog(renew?"renew":"create","document",o.id,{type:o.doc_type,replaces:e.id||null})}
 
 /* ----- events ----- */
@@ -4868,7 +4873,7 @@ document.addEventListener("click",async ev=>{
     {const pm=flPrimaryClash(id,did,$("#flFAr").value);if(pm){toast(pm);return}}
     const b={vehicle_id:id,driver_id:did,role:$("#flFAr").value,created_by:me()?.user||null},fd=$("#flFAf").value;if(fd)b.from_date=fd;
     await flReq("fleet_vehicle_drivers",{method:"POST",body:b});flLog("assign","driver",did,{vehicle:id});await flRefresh();toast("Driver attached to this vehicle");return}
-  if(a==="asg-end"){const as=FL.vd.find(x=>String(x.id)===String(id));await flReq("fleet_vehicle_drivers?id=eq."+encodeURIComponent(id),{method:"PATCH",body:{to_date:flToday()}});flLog("unassign","driver",as?as.driver_id:(FL.edit&&FL.edit.id),{assignment:id,vehicle:as?as.vehicle_id:null});await flRefresh();toast("Assignment ended");return}
+  if(a==="asg-end"){const as=FL.vd.find(x=>String(x.id)===String(id));if(!b.dataset.ok){askConfirm({title:"End this driver's time on the vehicle?",yes:"Yes, end it today",body:`<p><b>${esc(as?flDLabel(as.driver_id):"This driver")}</b> will show as left ${esc(as?flVLabel(as.vehicle_id):"the vehicle")} today. This cannot be undone from the screen.</p>`,onYes:()=>{b.dataset.ok="1";b.click()}});return}await flReq("fleet_vehicle_drivers?id=eq."+encodeURIComponent(id),{method:"PATCH",body:{to_date:flToday()}});flLog("unassign","driver",as?as.driver_id:(FL.edit&&FL.edit.id),{assignment:id,vehicle:as?as.vehicle_id:null});await flRefresh();toast("Assignment ended");return}
   if(a==="doc-new"){FL.edit=null;FL.mode.doc="form";renderPanel();return}
   if(a==="doc-edit"){FL.edit=FL.docs.find(x=>x.id===id);FL.mode.doc="form";renderPanel();return}
   if(a==="doc-renew"){FL.edit={...FL.docs.find(x=>x.id===id),renew:true};FL.mode.doc="form";renderPanel();return}
@@ -5769,18 +5774,19 @@ async function kLoadFile(base,fi){
 }
 function kFileMsg(m,base,mine,who,when){
   const fi=m.file||{},img=/^image\//.test(fi.type),vid=/^video\//.test(fi.type),key=base+"/"+fi.id;
-  return `<div class="cb-msg ${mine?"me":"them"}"><div class="cb-b cb-file" data-kf="${esc(base)}|${esc(fi.id)}|${esc(fi.name)}|${esc(fi.type)}|${fi.parts||1}">
+  return `<div class="cb-msg ${mine?"me":"them"}"><div class="cb-b cb-file" data-kf="${esc(base)}|${esc(fi.id)}|${esc(fi.name)}|${esc(fi.type)}|${Math.min(200,Math.max(1,parseInt(fi.parts,10)||1))}">
     ${img?`<button type="button" class="kf-img" data-kfopen="1" aria-label="Open ${esc(fi.name)}"><span class="kf-ph">🖼️ Loading picture…</span></button>`:vid?`<button type="button" class="kf-vid" data-kfplay="1">▶️ Play video</button>`:""}
     <div class="kf-row"><span class="kf-ic">${kIcon(fi.type,fi.name)}</span><span class="kf-n"><b>${esc(fi.name||"File")}</b><small>${esc(kSize(fi.size||0))}</small></span><button type="button" class="btn ghost sm" data-kfsave="1">Save</button></div>
   </div><small>${esc(who)}${esc(when)}</small></div>`;
 }
+function kfSplit(s){const p=String(s||"").split("|");const parts=p.pop(),type=p.pop();return [p[0],p[1],p.slice(2).join("|"),type,parts]}
 function kHydrate(){
-  document.querySelectorAll('.cb-file[data-kf]:not([data-kh])').forEach(el=>{el.dataset.kh="1";const [base,id,name,type,parts]=el.dataset.kf.split("|");
+  document.querySelectorAll('.cb-file[data-kf]:not([data-kh])').forEach(el=>{el.dataset.kh="1";const [base,id,name,type,parts]=kfSplit(el.dataset.kf);
     if(/^image\//.test(type)){kLoadFile(base,{id,type,parts:+parts}).then(r=>{const b=el.querySelector(".kf-img");if(b)b.innerHTML=`<img src="${r.url}" alt="${esc(name)}">`}).catch(()=>{const b=el.querySelector(".kf-ph");if(b)b.textContent="Picture could not load"})}});
 }
 new MutationObserver(()=>kHydrate()).observe(document.body,{childList:true,subtree:true});
 document.addEventListener("click",async e=>{
-  const el=e.target.closest(".cb-file");if(!el)return;const [base,id,name,type,parts]=el.dataset.kf.split("|"),fi={id,type,parts:+parts};
+  const el=e.target.closest(".cb-file");if(!el)return;const [base,id,name,type,parts]=kfSplit(el.dataset.kf),fi={id,type,parts:+parts};
   if(e.target.closest("[data-kfplay]")){const b=e.target.closest("[data-kfplay]");b.textContent="Loading video…";try{const r=await kLoadFile(base,fi);b.outerHTML=`<video controls playsinline src="${r.url}"></video>`}catch(err){b.textContent="Video could not load"}return}
   if(e.target.closest("[data-kfopen]")){try{const r=await kLoadFile(base,fi);const m=document.createElement("div");m.className="modal kf-view";m.innerHTML=`<div class="kf-box"><img src="${r.url}" alt="${esc(name)}"><div class="inline-actions"><button class="btn" type="button" data-kfsave2="1">Save</button><button class="btn ghost" type="button" data-closemodal="1">Close</button></div></div>`;document.body.appendChild(m);
       m.addEventListener("click",ev=>{if(ev.target===m||ev.target.closest("[data-closemodal]"))m.remove();if(ev.target.closest("[data-kfsave2]"))kSave(r.blob,name)})}catch(err){toast("Could not open the picture")}return}
@@ -6166,6 +6172,7 @@ function renderLedPreview(){
 $("#impPreview").addEventListener("click",e=>{
   if(e.target.closest("#ledCancel")){ledData=null;$("#impPreview").innerHTML="";$("#impFile").value="";return}
   if(!e.target.closest("#ledGo")||!ledData)return;
+  {const bad=ledData.accounts.filter(a=>!a.check);if(bad.length&&!window.__ledForce){askConfirm({title:"Totals do not match. Import anyway?",yes:"Yes, import anyway",body:`<p>For ${bad.map(a=>`<b>${esc(a.name)}</b> (${esc(a.code)})`).join(", ")} the lines read from the PDF do not add up to the PDF's own total, so some lines may be missing.</p><p>Importing replaces this account's earlier SmartCargo ledger lines. Check the PDF first if you can.</p>`,onYes:()=>{window.__ledForce=true;const g=$("#ledGo");if(g)g.click();window.__ledForce=false}});return}}
   const D=ledData,made=[],linked=[];
   for(let i=0;i<D.accounts.length;i++){const a=D.accounts[i];if(clientOf(a.code))continue;
     if((($(`[data-lglink="${i}"]`)||{}).value||""))continue;
@@ -6522,7 +6529,7 @@ function applyImport(e){
 function pImp(){
   pStations();setImpKind(impKind);pOs();try{renderImpHist()}catch(err){console.error("import history",err)}
   const all0=(db.challans||[]).slice().reverse(),cut=new Date().setHours(0,0,0,0)-3*864e5,rec0=all0.filter(c=>{const m=String(c.date||"").match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);const t=m?new Date(+m[3],m[2]-1,+m[1]).getTime():(c.at?Date.parse(c.at):0);return t>=cut}),list=window.impAll?all0:rec0;
-  $("#impRows").innerHTML=list.length?list.map(c=>`<tr><td class="mono"><b>${esc(c.no)}</b></td><td>${esc(c.date)}</td><td>${esc(c.from)} → ${esc(c.to)}</td><td class="mono">${esc(c.vehicle)}</td><td class="num">${c.count}</td><td><select data-chno="${esc(c.no)}" data-chfrom="${esc(c.from)}" aria-label="Status of challan ${esc(c.no)}">${STATUSES.map((x,i)=>`<option value="${i}" ${x===c.status?"selected":""}>${x}</option>`).join("")}</select></td><td>${c.status===STATUSES[2]?`${c.auto?`<div class="mono" style="font-size:12px;margin-bottom:4px"><b data-countdown="${esc(c.auto.at)}">${esc(fmtLeft(c.auto.at))}</b> left${c.auto.arrival&&c.auto.arrival.place?` · ${esc(c.auto.arrival.place)}`:""}</div>`:""}<select data-chauto="${esc(c.no)}" data-chfrom2="${esc(c.from)}" aria-label="Auto-arrive timer for challan ${esc(c.no)}"><option value="">${c.auto?"Change timer…":"Set timer…"}</option><option value="6">6 hours</option><option value="12">12 hours</option><option value="24">24 hours</option><option value="26">26 hours</option><option value="28">28 hours</option><option value="30">30 hours</option><option value="36">36 hours</option><option value="48">48 hours</option><option value="72">72 hours</option><option value="custom">Other hours…</option>${c.auto?'<option value="off">Cancel timer</option>':""}</select>`:'<span style="color:var(--muted)">-</span>'}</td><td style="font-size:12px;color:var(--muted)">${esc(fmt(c.at))}${c.by?` · ${esc(c.by)}`:""}</td></tr>`).join(""):`<tr><td colspan="8" class="empty">No challans imported yet.</td></tr>`;$("#impRows").insertAdjacentHTML("beforeend",all0.length>rec0.length?`<tr><td colspan="8" style="text-align:center"><button type="button" class="btn ghost sm" id="impAllBtn">${window.impAll?"Show less (last 3 days)":"Show all ("+all0.length+")"}</button></td></tr>`:"");const ib=$("#impAllBtn");if(ib)ib.onclick=()=>{window.impAll=!window.impAll;pImp()};
+  $("#impRows").innerHTML=list.length?list.map(c=>`<tr><td class="mono"><b>${esc(c.no)}</b></td><td>${esc(c.date)}</td><td>${esc(c.from)} → ${esc(c.to)}</td><td class="mono">${esc(c.vehicle)}</td><td class="num">${c.count}</td><td><select data-chno="${esc(c.no)}" data-chfrom="${esc(c.from)}" aria-label="Status of challan ${esc(c.no)}">${(cs=>STATUSES.map((x,i)=>`<option value="${i}" ${x===cs?"selected":""}>${x}</option>`).join(""))(chStatOf(c))}</select></td><td>${c.status===STATUSES[2]?`${c.auto?`<div class="mono" style="font-size:12px;margin-bottom:4px"><b data-countdown="${esc(c.auto.at)}">${esc(fmtLeft(c.auto.at))}</b> left${c.auto.arrival&&c.auto.arrival.place?` · ${esc(c.auto.arrival.place)}`:""}</div>`:""}<select data-chauto="${esc(c.no)}" data-chfrom2="${esc(c.from)}" aria-label="Auto-arrive timer for challan ${esc(c.no)}"><option value="">${c.auto?"Change timer…":"Set timer…"}</option><option value="6">6 hours</option><option value="12">12 hours</option><option value="24">24 hours</option><option value="26">26 hours</option><option value="28">28 hours</option><option value="30">30 hours</option><option value="36">36 hours</option><option value="48">48 hours</option><option value="72">72 hours</option><option value="custom">Other hours…</option>${c.auto?'<option value="off">Cancel timer</option>':""}</select>`:'<span style="color:var(--muted)">-</span>'}</td><td style="font-size:12px;color:var(--muted)">${esc(fmt(c.at))}${c.by?` · ${esc(c.by)}`:""}</td></tr>`).join(""):`<tr><td colspan="8" class="empty">No challans imported yet.</td></tr>`;$("#impRows").insertAdjacentHTML("beforeend",all0.length>rec0.length?`<tr><td colspan="8" style="text-align:center"><button type="button" class="btn ghost sm" id="impAllBtn">${window.impAll?"Show less (last 3 days)":"Show all ("+all0.length+")"}</button></td></tr>`:"");const ib=$("#impAllBtn");if(ib)ib.onclick=()=>{window.impAll=!window.impAll;pImp()};
   $$("#impRows select[data-chauto]").forEach(sel=>sel.addEventListener("change",()=>{
     const c=(db.challans||[]).find(x=>x.no===sel.dataset.chauto&&x.from===sel.dataset.chfrom2);if(!c)return;
     let v=sel.value;if(!v)return;
@@ -6536,15 +6543,27 @@ function pImp(){
     const n=+sel.value,no=sel.dataset.chno,fr=sel.dataset.chfrom;
     const c=(db.challans||[]).find(x=>x.no===no&&x.from===fr);if(!c)return;
     const go=st=>{
-      const now=new Date().toISOString();let k=0;
-      db.bilties.forEach(b=>{if(b.challan&&b.challan.no===no&&b.from===fr){
-        b.hist=b.hist.slice(0,Math.min(n,b.hist.length));while(b.hist.length<=n)b.hist.push(now);
-        b.status=n;delete b.eta;if(st)b.arrival={place:st.place||st.name,contact:st.contact||"",phone:st.phone||""};k++}});
-      c.status=STATUSES[n];c.at=now;c.by=staffName;delete c.auto;
-      save();renderPanel();toast(`Challan ${no}: ${k} bilties set to "${STATUSES[n]}"`)};
+      /* 31 Dec 2026: move bilties forward only; bilties already further (for example Delivered) are moved back only after a Yes, and Undo puts everything back */
+      const now=new Date().toISOString(),mine=db.bilties.filter(b=>b.challan&&b.challan.no===no&&b.from===fr);
+      const keep=JSON.parse(JSON.stringify({c,bs:mine.map(b=>({id:String(b.id),b}))}));
+      const setB=b=>{b.hist=b.hist.slice(0,Math.min(n,b.hist.length));while(b.hist.length<=n)b.hist.push(now);
+        b.status=n;delete b.eta;if(st)b.arrival={place:st.place||st.name,contact:st.contact||"",phone:st.phone||""}};
+      const fw=mine.filter(b=>(+b.status||0)<n),ahead=mine.filter(b=>(+b.status||0)>n);
+      fw.forEach(setB);
+      c.status=STATUSES[ahead.length?Math.min(n,...mine.map(b=>+b.status||0)):n];c.at=now;c.by=staffName;if(n>=3)delete c.auto;
+      const undo=()=>{const m=new Map(keep.bs.map(x=>[x.id,x.b]));db.bilties.forEach((b,i)=>{const o=m.get(String(b.id));if(o)db.bilties[i]=o});const ci=(db.challans||[]).findIndex(x=>x.no===no&&x.from===fr);if(ci>=0)db.challans[ci]=keep.c;save();renderPanel()};
+      save();renderPanel();
+      if(fw.length){if(typeof klcUndo==="function")klcUndo(`Challan ${no}: ${fw.length} ${fw.length===1?"bilty":"bilties"} set to "${STATUSES[n]}".`,undo);else toast(`Challan ${no}: ${fw.length} bilties set to "${STATUSES[n]}"`)}else if(!ahead.length)toast(`Challan ${no}: all bilties are already "${STATUSES[n]}"`);
+      if(ahead.length){const top=STATUSES[Math.max(...ahead.map(b=>+b.status||0))];
+        askConfirm({title:`Move ${ahead.length} ${ahead.length===1?"bilty":"bilties"} back?`,yes:`Yes, move back to ${STATUSES[n]}`,
+          body:`<p>${ahead.length} ${ahead.length===1?"bilty on this challan is":"bilties on this challan are"} already further (up to <b>${esc(top)}</b>). I left ${ahead.length===1?"it":"them"} as ${ahead.length===1?"it is":"they are"}.</p><p>Move ${ahead.length===1?"it":"them"} back to <b>${esc(STATUSES[n])}</b> too? This removes the later dates (for example the delivery time) and customers will see the older status.</p>`,
+          onYes:()=>{const now2=new Date().toISOString();db.bilties.forEach(b=>{if(b.challan&&b.challan.no===no&&b.from===fr&&(+b.status||0)>n){b.hist=b.hist.slice(0,Math.min(n,b.hist.length));while(b.hist.length<=n)b.hist.push(now2);b.status=n;delete b.eta;if(st)b.arrival={place:st.place||st.name,contact:st.contact||"",phone:st.phone||""}}});
+            c.status=STATUSES[n];save();renderPanel();if(typeof klcUndo==="function")klcUndo(`Challan ${no}: ${ahead.length} moved back to "${STATUSES[n]}".`,undo)}})}};
     if(n===3&&(db.stations||[]).length){pickStation(`Challan ${no}: Arrived`,st=>{if(st===undefined){renderPanel();return}go(st)})}else go(null);
   }));
 }
+/* 31 Dec 2026: a challan shows the status of its least advanced bilty, so a challan whose bilties were all delivered by the delivery report shows Delivered */
+function chStatOf(c){const s=(db.bilties||[]).filter(b=>b.challan&&b.challan.no===c.no&&b.from===c.from).map(b=>+b.status||0);return s.length?STATUSES[Math.min(...s)]:c.status}
 /* customer-facing digital countdown (bilty.eta = time the timer ends) */
 function setEta(c,iso){db.bilties.forEach(b=>{if(b.challan&&b.challan.no===c.no&&b.from===c.from){if(iso)b.eta=iso;else delete b.eta}})}
 function fmtClock(iso){const s=Math.max(0,Math.floor((Date.parse(iso)-Date.now())/1000));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(x).padStart(2,"0")}
@@ -6563,6 +6582,8 @@ setInterval(tickEta,1000);
 function fmtLeft(iso){const ms=Date.parse(iso)-Date.now();if(!(ms>0))return"0m";const m=Math.ceil(ms/60000),d=Math.floor(m/1440),h=Math.floor(m%1440/60),mm=m%60;return(d?d+"d ":"")+((d||h)?h+"h ":"")+mm+"m"}
 function runDueTimers(){
   if(typeof me!=="function"||!me()||isRO())return;
+  /* 31 Dec 2026: a tab that has not fetched the latest data in the last minute fetches it first, so an old copy never moves bilties back */
+  if(syncOK&&Date.now()-(window.__klcSyncAt||0)>60000){if(!dirty&&!pushing)syncCheck();return}
   const now=Date.now(),iso=new Date().toISOString();let n=0,bf=0;
   (db.challans||[]).forEach(c=>{if(c.auto&&c.status===STATUSES[2]&&Date.parse(c.auto.at)>now)db.bilties.forEach(b=>{if(b.challan&&b.challan.no===c.no&&b.from===c.from&&b.status===2&&b.eta!==c.auto.at){b.eta=c.auto.at;bf++}})});
   if(bf)save();
@@ -6610,7 +6631,7 @@ document.addEventListener("click",e=>{
   else if(d.bookacct){const c=accClient;if(c){$("#bAcct").value=c.code;const dt=$("#bAcct").closest("details");if(dt)dt.open=true;if(!$("#bSender").value)$("#bSender").value=c.name;if(!$("#bSPhone").value)$("#bSPhone").value=fmtPhone(c.phone);show("bbook");bEstimate()}}
   else if(d.newpin){const c=clientOf(d.newpin);if(c){askConfirm({title:"Make a new PIN for this customer?",body:`<p class="cfn"><b>${esc(c.name)} (${esc(c.code)})</b></p><p>${c.pin||c.pwh?"Their old PIN or password stops working straight away, so send them the new PIN.":"They log in with this PIN."}</p>`,onYes:()=>{c.pin=genPin();delete c.pwh;save();pAcct();toast(`New PIN for ${c.code}: ${c.pin}. Send it to the customer on WhatsApp.`)}})}}
   else if(d.chpin){const f=$("#accPinForm");if(f){f.hidden=!f.hidden;if(!f.hidden)$("#cpOld").focus()}}
-  else if(d.acclogout){acctTab="ledger";acctOpen="";acctShow=false;if(accClient){const k=accClient.code;["bilties","payments","vreqs","lent","invoices","outstanding","clients"].forEach(x=>{db[x]=(db[x]||[]).filter(r=>(r.acct||r.code)!==k)})}accClient=null;accKey=null;$("#accCode").value="";$("#accPhone").value="";$("#accPin").value="";wipeDevice();location.reload();return}
+  else if(d.acclogout){acctTab="ledger";acctOpen="";acctShow=false;if(accClient&&!syncOK){const k=accClient.code;["bilties","payments","vreqs","lent","invoices","outstanding","clients"].forEach(x=>{db[x]=(db[x]||[]).filter(r=>(r.acct||r.code)!==k)})}accClient=null;accKey=null;$("#accCode").value="";$("#accPhone").value="";$("#accPin").value="";wipeDevice();location.reload();return}
   else if(d.delin!==undefined){const r0=db.inland.rows[+d.delin];askConfirm({title:"Are you sure you want to remove this route?",body:`<p class="cfn"><b>${esc(r0?rname(r0):"")}</b></p><p>Its customer, company and cost rates are deleted.</p>`,onYes:()=>{const i=db.inland.rows.indexOf(r0);if(i>=0)db.inland.rows.splice(i,1);save();pRates()}})}
   else if(d.delsea!==undefined){const r0=db.sea.rows[+d.delsea];askConfirm({title:"Are you sure you want to remove this rate?",body:`<p class="cfn"><b>${esc(r0?(r0.p+" "+(r0.l||"")):"")}</b></p><p>This sea freight rate is deleted.</p>`,onYes:()=>{const i=db.sea.rows.indexOf(r0);if(i>=0)db.sea.rows.splice(i,1);save();pRates()}})}
   else if(d.delnews){const n0=db.news.find(n=>n.id==d.delnews);askConfirm({title:"Are you sure you want to delete this post?",body:`<p class="cfn"><b>${esc((n0&&n0.title)||"Poster")}</b></p><p>It will be removed from the News & Updates page.</p>`,onYes:()=>{db.news=db.news.filter(n=>n.id!=d.delnews);save();pNews();toast("Post deleted")}})}
@@ -6733,7 +6754,7 @@ async function syncPull(quiet){
     const bs=await btMaxStamp(tok);
     const j=await klcPull(tok);
     {const d=j.data;delete d.bilties;d.bilties=await pullBilties(tok);db=Object.assign(seed(),d);dbStamp=j.updated_at}
-    btStamp=bs;fixStaff();syncOK=true;window.dbClean=JSON.stringify(db);docClean=JSON.stringify(docOf(db));cleanBilties();fixRoles();return true
+    btStamp=bs;fixStaff();syncOK=true;window.__klcSyncAt=Date.now();window.dbClean=JSON.stringify(db);docClean=JSON.stringify(docOf(db));cleanBilties();fixRoles();return true
   }catch(e){if(klcNoStaff)toast("This account is switched off or has no role yet. Ask the admin.");else if(!quiet)toast("Could not reach the online data. Check the internet.");return false}
 }
 function klcPush(){if(!syncOK)return;dirty=true;clearTimeout(pushT);pushT=setTimeout(doPush,1200)}
@@ -6803,11 +6824,12 @@ async function syncCheck(){
         bl.forEach(x=>{const j=JSON.stringify(x.data);if(x.in_state){if(window.biltyClean.get(x.id)!==j){const i=pos.get(x.id);if(i==null){db.bilties.push(x.data);pos.set(x.id,db.bilties.length-1)}else db.bilties[i]=x.data;window.biltyClean.set(x.id,j);changed=true}}else if(pos.has(x.id)){drop.add(x.id);window.biltyClean.delete(x.id);changed=true}
           if(!btStamp||x.updated_at>btStamp)btStamp=x.updated_at});
         if(drop.size)db.bilties=db.bilties.filter(b=>!(b&&drop.has(String(b.id))))}}
+    if(br.ok)window.__klcSyncAt=Date.now();
     if(changed){window.dbClean=JSON.stringify(db);if(curView==="panel")renderPanelSafe()}
   }catch(e){}
 }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncCheck()});
-setInterval(()=>{const a=document.activeElement;if(curView==="panel"&&!(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)))syncCheck()},45000);
+setInterval(()=>{const a=document.activeElement;if(curView==="panel"&&(!(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))||Date.now()-(window.__klcSyncAt||0)>180000&&!kTyping()))syncCheck()},45000);
 $("#lockForm").addEventListener("submit",async e=>{e.preventDefault();
   const email=$("#staffUser").value.trim().toLowerCase(),pw=$("#pin").value,btn=e.target.querySelector("button[type=submit]");btn.disabled=true;
   try{const r=await fetch(SB_URL+"/auth/v1/token?grant_type=password",{method:"POST",headers:sbH(),body:JSON.stringify({email,password:pw})});
@@ -7334,8 +7356,8 @@ document.addEventListener("click",async e=>{
 /* ---------- SmartCargo Import: many PDFs at once (23 Nov 2026). Each file is recognised (Challan / Delivery / Bilty / Outstanding / RCP / Ledger), the right tab is picked by itself, and the files open one after another for checking ---------- */
 let impQ=null,impPLCache=null;
 const impPL0=pdfLines;pdfLines=async function(buf){if(impPLCache){const c=impPLCache;impPLCache=null;return c}return impPL0(buf)};
-const IMPQ_NM={challan:"Challan",delivery:"Delivery",bilty:"Bilty",outstanding:"Outstanding",rcp:"RCP",ledger:"Ledger"};
-function impDetect(T){return /Customer Outstanding Detail/i.test(T)?"outstanding":/Daily Delivery Report/i.test(T)?"delivery":/LEDGER ACCOUNTING SYSTEM/i.test(T)?"ledger":/BOOKING CHALLAN/i.test(T)?"challan":(/Customer Copy/i.test(T)&&/Bilty No\./i.test(T))?"bilty":(/sum\s+of\s+Rup/i.test(T)||/\bRCP\b/i.test(T)||/Receipt\s*(?:No|Voucher)/i.test(T))?"rcp":""}
+const IMPQ_NM={booking:"Booking",challan:"Challan",delivery:"Delivery",bilty:"Bilty",outstanding:"Outstanding",rcp:"RCP",ledger:"Ledger"};
+function impDetect(T){return /Daily Booking Report/i.test(T)?"booking":/Customer Outstanding Detail/i.test(T)?"outstanding":/Daily Delivery Report/i.test(T)?"delivery":/LEDGER ACCOUNTING SYSTEM/i.test(T)?"ledger":/BOOKING CHALLAN/i.test(T)?"challan":(/Customer Copy/i.test(T)&&/Bilty No\./i.test(T))?"bilty":(/sum\s+of\s+Rup/i.test(T)||/\bRCP\b/i.test(T)||/Receipt\s*(?:No|Voucher)/i.test(T))?"rcp":""}
 function impQBox(){let b=$("#impQBar");if(!b){const p=$("#impPreview");if(!p)return null;b=document.createElement("div");b.id="impQBar";b.className="panel";b.style.cssText="display:grid;gap:10px";p.parentNode.insertBefore(b,p)}return b}
 function impQBar(){
   const b=impQBox();if(!b)return;
@@ -7578,7 +7600,7 @@ function deco(inp){
   box.addEventListener("click",async e=>{const b=e.target.closest("[data-dcs]");if(!b)return;e.preventDefault();e.stopPropagation();const a=b.dataset.dcs;
     if(a==="read"){run();return}
     const key=b.closest("[data-slot]").dataset.slot;
-    if(a==="del"){S[key]=null;delete S.src[key];paint();if(S.front||S.back)run();return}
+    if(a==="del"){S[key]=null;delete S.src[key];paint();if(S.front||S.back)run();else{try{inp.value=""}catch(_){}try{const kd=inp.dataset.kind;if(typeof FL!=="undefined"){if(inp.classList.contains("flPdfDrv")&&FL.drvScan)delete FL.drvScan[kd||"cnic"];if(inp.classList.contains("flPdfVeh")&&FL.vehScan)delete FL.vehScan[kd||"card"]}}catch(_){}}return}
     let src=S.src[key];
     if(a==="cam"||a==="gal"){const f=await pick(a==="cam",a==="gal"?"image/*,application/pdf":"image/*");if(!f)return;
       if(isPdf(f)){S.front=f;S.back=null;S.src={};paint();run();return}
@@ -7830,7 +7852,7 @@ function mk(d){return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)}
 function monthsFrom(a,b){var o=[],y=+a.slice(0,4),m=+a.slice(5,7),e=+b.slice(0,4)*12+ +b.slice(5,7)-1;while(y*12+m-1<=e){o.push(y+"-"+("0"+m).slice(-2));m++;if(m>12){m=1;y++}}return o}
 function mName(k){return new Date(k+"-01T12:00:00").toLocaleDateString("en-GB",{month:"long",year:"numeric"})}
 function mWord(k){return mName(k).split(" ")[0]}
-function prof(k){var v=new Set(FL.veh.map(function(x){return x.id}));return(db.tripv||[]).filter(function(t){return v.has(t.veh)&&String(t.date||"").slice(0,7)===k}).reduce(function(s,t){return s+tvSum(t.inc)-tvSum(t.exp)-tvMaint(t)},0)}
+function prof(k){/* 31 Dec 2026: a closed month keeps the profit it was closed with, as the Monthly Report does */var cz=db.cash&&db.cash.closed&&db.cash.closed[k],fz=db.mrep&&db.mrep[k];if(cz&&typeof cz.p==="number")return cz.p;if(cz&&fz&&fz.tot&&typeof fz.tot.p==="number")return fz.tot.p;var v=new Set(FL.veh.map(function(x){return x.id}));return(db.tripv||[]).filter(function(t){return v.has(t.veh)&&String(t.date||"").slice(0,7)===k}).reduce(function(s,t){return s+tvSum(t.inc)-tvSum(t.exp)-tvMaint(t)},0)}
 function calc(){var c=C(),cm=mk(new Date(flToday()+"T12:00:00")),ms=monthsFrom(c.start,cm),P={},tp=0,pb=0;
  ms.forEach(function(k){P[k]=prof(k);tp+=P[k];if(k<cm)pb+=P[k]});
  var out=0,bank=0,pt=0,ch=0,per={},before=0;PN.forEach(function(n){per[n]=0});
@@ -7892,7 +7914,7 @@ document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.targe
  window.open("https://wa.me/"+wnum(v)+"?text="+encodeURIComponent(waText(e)),"_blank","noopener")});
 function entForm(type,title){var s=calc();var pick=type==="partner"?'<label class="fcs-l" for="fcP">Partner<select id="fcP">'+PN.map(function(n){return"<option>"+E(n)+"</option>"}).join("")+'</select></label>':"";
  modal(title,'<p class="hint">Cash in hand now: '+tvM(s.cash)+'</p>'+pick+fld("fcD","Date",today(),'type="date"')+fld("fcA","Amount (Rs.)","",'inputmode="decimal" placeholder="0"')+fld("fcN",type==="charity"?"Given to / note":"Note (optional)",""),"Save",function(o){
-  var a=num(o,"fcA"),d=val(o,"fcD")||today(),c=calc();if(!(a>0))return"Enter an amount.";if(a>c.cash)return"Not enough cash in hand ("+tvM(c.cash)+").";
+  var a=num(o,"fcA"),d=val(o,"fcD")||today(),c=calc();if(!(a>0))return"Enter an amount.";{var lc=Object.keys(C().closed).sort().pop();if(lc&&String(d).slice(0,7)<=lc)return mName(lc)+" is closed. Use a date after "+mName(lc)+".";}if(a>c.cash)return"Not enough cash in hand ("+tvM(c.cash)+").";
   var e={id:newId(),date:d,type:type,amt:a,note:val(o,"fcN")};if(type==="partner")e.partner=val(o,"fcP");C().ent.push(e);done("Saved");if(type==="partner")setTimeout(function(){waModal([e],"Send details on WhatsApp")},80)})}
 /* cash that belongs to month m and the months before it: later profit is never shared early */
 function cashTo(s,m){var p=0,o=0;s.ms.forEach(function(k){if(k<=m)p+=s.P[k]});s.c.ent.forEach(function(e){if(e.ms||String(e.date).slice(0,7)<=m)o+=+e.amt||0});return Math.min(s.cash,s.c.open+p-o)}
@@ -7901,7 +7923,7 @@ function closeForm(m){var s=calc(),cash=cashTo(s,m);
   var ch=num(o,"fcC"),c=calc();c.cash=cashTo(c,m);if(!(c.cash>0))return"There is no cash to share for this month.";if(ch>c.cash)return"Charity is more than the cash in hand.";var rem=c.cash-ch,b=Math.floor(rem/3),sh=[b,b,rem-2*b],d=today(),L=c.c,se=[];
   if(ch>0)L.ent.push({id:newId(),date:d,type:"charity",amt:ch,note:"",ms:1});
   PN.forEach(function(n,i){if(sh[i]>0){var ne={id:newId(),date:d,type:"partner",partner:n,amt:sh[i],note:"",ms:1};L.ent.push(ne);se.push(ne)}});
-  L.ent.forEach(function(e){if(e.ms||String(e.date).slice(0,7)<=m)e.lk=1});L.closed[m]={at:d,cash:c.cash,charity:ch,shares:sh};done(mWord(m)+" closed");if(se.length)setTimeout(function(){waModal(se,"Send month-end details on WhatsApp")},80)});
+  L.ent.forEach(function(e){if(e.ms||String(e.date).slice(0,7)<=m)e.lk=1});L.closed[m]={at:d,cash:c.cash,charity:ch,shares:sh,p:c.P[m]};done(mWord(m)+" closed");if(se.length)setTimeout(function(){waModal(se,"Send month-end details on WhatsApp")},80)});
  var up=function(){var c=calc();c.cash=cashTo(c,m);var ch=num(OV,"fcC"),rem=Math.max(0,c.cash-ch),b=Math.floor(rem/3),sh=[b,b,rem-2*b];OV.querySelector("#fcSh").innerHTML='<div class="fcs-sr"><span>Left to share</span><b>'+tvM(rem)+'</b></div>'+PN.map(function(n,i){return'<div class="fcs-sr"><span>'+E(n)+'</span><b>'+tvM(sh[i])+'</b></div>'}).join("")};
  OV.addEventListener("input",up);up()}
 document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.target.closest("[data-fcs]");if(!b)return;if(typeof can!=="function"||!can("admin"))return;ev.preventDefault();var a=b.dataset.fcs;
@@ -8017,7 +8039,7 @@ document.addEventListener("click",function(ev){var t=ev.target.closest&&ev.targe
  else if(k==="next"){var j=ms.indexOf(m);if(j<ms.length-1){SEL=ms[j+1];draw()}}
  else if(k==="csv")csv(m);
  else if(k==="print"){document.body.classList.add("mr-printing");var ph=OV.querySelector(".mr-top");window.addEventListener("afterprint",function a(){window.removeEventListener("afterprint",a);document.body.classList.remove("mr-printing")});setTimeout(function(){window.print()},50)}
- else if(k==="row"){var key=m+"|"+t.getAttribute("data-v");OPEN[key]=!OPEN[key];draw()}
+ else if(k==="row"){var key=m+"|"+t.getAttribute("data-v");OPEN[key]=OPEN[key]===false;draw()}
  else if(k==="close"){shut();window.__fcsOpen=true;if(typeof renderPanel==="function")renderPanel();setTimeout(function(){var b=document.querySelector('[data-fcs="close"]');if(b)b.click()},60)}});
 document.addEventListener("keydown",function(ev){if(!OV)return;if(ev.key==="Escape"){shut();return}
  if((ev.key==="Enter"||ev.key===" ")&&ev.target&&ev.target.getAttribute&&ev.target.getAttribute("data-mr")==="row"){ev.preventDefault();ev.target.click()}});
@@ -8063,8 +8085,11 @@ document.addEventListener("click",function(e){
 document.addEventListener("change",function(e){
   if(!e.target||e.target.id!=="tvVehSel")return;
   var f=document.getElementById("tvForm"),g=function(n){var i=f&&f.querySelector('[name="'+n+'"]');return i?i.value:""};
-  FL.tvPre={date:g("tv_date"),from:g("tv_from"),to:g("tv_to")};FL.folder=e.target.value;FL.mode.veh="folder";FL.fsec="vouch";FL.tvMode="new";
-  renderPanel();tvTotals()});
+  var nv=e.target.value,go=function(){FL.tvPre={date:g("tv_date"),from:g("tv_from"),to:g("tv_to")};FL.folder=nv;FL.mode.veh="folder";FL.fsec="vouch";FL.tvMode="new";renderPanel();tvTotals()};
+  /* 31 Dec 2026: changing the vehicle clears the lines, so ask first when something was typed */
+  var typed=false;try{var t=tvRead();typed=!!t&&(["inc","exp","mnt","chl","blt"].some(function(k){return (t[k]||[]).some(function(r){return tvN(r.a)||r.file||r.d})})||!!t.note||!!t.km0||!!t.km1||!!t.lt)}catch(_){}
+  if(typed&&typeof askConfirm==="function"){e.target.value=FL.folder;askConfirm({title:"Change the vehicle?",yes:"Yes, change it",body:"<p>Changing the vehicle starts a new voucher. Date, From and To are kept, but the amounts, odometer, diesel and note you typed are cleared.</p>",onYes:go});return}
+  go()});
 })();
 </script>
 <script id="klc-reports">
@@ -8110,15 +8135,15 @@ function outModel(){var f=V("rpFrom"),t=V("rpTo"),ac=V("rpAcct"),st=V("rpSt")||"
     tiles:[["Customers",nf(R.length)],["Billed",rs(d)],["Received",rs(cr)],["Balance",rs(bl)]],
     head:["Code","Customer","Opening (Rs)","Billed (Rs)","Received (Rs)","Balance (Rs)"],num:[0,0,1,1,1,1],
     rows:R.map(function(x){return [x.c.code,x.c.name,x.o,x.dr,x.cr,x.bal]}),foot:["","Total",op,d,cr,bl],act:R.map(function(x){return x.c.code})}}
-function payModel(){var r=range(),ac=V("rpAcct"),me=V("rpMeth"),R=[],a=0,ds=0;
+function payModel(){var r=range(),ac=V("rpAcct"),me=V("rpMeth"),R=[],a=0,ds=0,tx=0;
   (db.payments||[]).forEach(function(p){var d=dOf(p.date);if(!d||d<r.a||d>r.b)return;if(ac&&p.acct!==ac)return;if(me&&p.method!==me)return;
     var ok=true;try{ok=payCounts(p)}catch(e){}
-    R.push({p:p,d:d,ok:ok});if(ok){a+=+p.amount||0;ds+=+p.disc||0}});
+    R.push({p:p,d:d,ok:ok});if(ok){a+=+p.amount||0;ds+=+p.disc||0;tx+=+p.tax||0}});
   R.sort(function(x,y){return x.d<y.d?-1:x.d>y.d?1:String(x.p.id).localeCompare(String(y.p.id))});
   return{title:"Payments received",sub:fd(r.a)+" to "+fd(r.b)+(me?" | "+me:""),file:"payments-"+r.a+"-to-"+r.b,
-    tiles:[["Receipts",nf(R.length)],["Received",rs(a)],["Discount",rs(ds)]],
-    head:["Receipt","Date","Customer","Method","Bank","Cheque / ref","Received (Rs)","Discount (Rs)","Note"],num:[0,0,0,0,0,0,1,1,0],
-    rows:R.map(function(x){var p=x.p;return [p.id,fd(x.d),cName(p.acct)||p.acct||"",p.method||"",p.bank||"",p.txn||"",x.ok?(+p.amount||0):0,+p.disc||0,(x.ok?"":"Bounced. ")+(p.note||"")]}),foot:["Total","","","","","",a,ds,""]}}
+    tiles:[["Receipts",nf(R.length)],["Received",rs(a)],["Discount",rs(ds)],["Tax deducted",rs(tx)]],
+    head:["Receipt","Date","Customer","Method","Bank","Cheque / ref","Received (Rs)","Discount (Rs)","Tax (Rs)","Note"],num:[0,0,0,0,0,0,1,1,1,0],
+    rows:R.map(function(x){var p=x.p;return [p.id,fd(x.d),cName(p.acct)||p.acct||"",p.method||"",p.bank||"",p.txn||"",x.ok?(+p.amount||0):0,x.ok?(+p.disc||0):0,x.ok?(+p.tax||0):0,(x.ok?"":"Bounced. ")+(p.note||"")]}),foot:["Total","","","","","",a,ds,tx,""]}}
 function cell(x,n){return n&&x!==""?nf(x):x}
 function tableHTML(m){var cap=m.rows.length>RP.cap,rows=cap?m.rows.slice(0,RP.cap):m.rows,cols=m.head.length+(m.act?1:0);
   var h='<div class="ledger-sum">'+m.tiles.map(function(t){return '<div><span>'+E(t[0])+'</span><b>'+E(t[1])+'</b></div>'}).join("")+'</div>';
@@ -8313,7 +8338,7 @@ document.addEventListener("click",function(e){
 var f=document.getElementById("lockForm");if(!f)return;
 var btn=f.querySelector("button[type=submit]");
 if(btn&&!document.getElementById("staffKeep")){var l=document.createElement("label");l.className="kp-keep";l.innerHTML='<input type="checkbox" id="staffKeep"> Keep me signed in on this device';btn.insertAdjacentElement("beforebegin",l);
-  var kb=document.getElementById("staffKeep");try{kb.checked=localStorage.getItem("klc-keep")!=="0"}catch(_){kb.checked=true}}
+  var kb=document.getElementById("staffKeep");try{kb.checked=localStorage.getItem("klc-keep")==="1"}catch(_){kb.checked=false}}
 f.addEventListener("submit",function(){try{var on=document.getElementById("staffKeep").checked;localStorage.setItem("klc-keep",on?"1":"0");if(!on)localStorage.removeItem("klc-sb")}catch(_){}},true);
 document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest("#lockBtn")){/* end this sign-in on the server too (only this device) */try{var s0=sbGet();if(s0&&s0.access_token)fetch(SB_URL+"/auth/v1/logout?scope=local",{method:"POST",headers:sbH(s0.access_token),keepalive:true}).catch(function(){})}catch(_){}try{localStorage.removeItem("klc-sb")}catch(_){}}},true);
 /* come back signed in */
@@ -8545,9 +8570,9 @@ function tdNeeds(){
     out.push({ic:"⏱",c:"amb",t:pl(stuck.length,"bilty","bilties")+' "Arrived" 3 to 7 days ago, not delivered',s:top+" · check with the receiver",go:"bilty",b:"Bilties",list:stuck.sort((a,b)=>String(a.hist[3]).localeCompare(String(b.hist[3]))).map(b=>`${b.id} · ${b.to||""} · ${ago(b.hist[3])} days`)})}
   if(can("acct")){
     const t=TODAY();
-    const chq=(db.payments||[]).filter(p=>p.method==="Cheque"&&(p.chqStatus||"Pending")==="Pending"&&(!p.chqDate||p.chqDate<=t));
+    const chq=(db.payments||[]).filter(p=>p.method==="Cheque"&&(p.chqStatus||"Cleared")==="Pending"&&(!p.chqDate||p.chqDate<=t));
     if(chq.length){const sm=chq.reduce((s,p)=>s+(+p.amount||0),0);out.push({ic:"🏦",c:"blu",t:pl(chq.length,"cheque")+" still Pending"+(sm>0?" · "+rs(sm):""),s:"Check with the bank, then mark each one Cleared or Bounced",go:"acct",b:"Accounts"})}
-    const last=(db.outstanding||[]).map(o=>String(o.upAt||"")).sort().pop()||"";
+    const last0=(db.outstanding||[]).map(o=>String(o.upAt||"")).sort().pop()||"",last=last0?new Date(Date.parse(last0)+5*3600000).toISOString():"";
     if(+t.slice(8,10)>=5&&last.slice(0,7)!==t.slice(0,7))out.push({ic:"📄",c:"blu",t:"SmartCargo outstanding not uploaded this month",s:last?"Last upload "+fmtDay(last.slice(0,10))+" · Cross-check needs it":"Never uploaded · Cross-check needs it",go:"imp",b:"Upload"});
   }
   if(typeof canSub==="function"&&canSub("fleetdash")){
