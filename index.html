@@ -1593,7 +1593,7 @@ header.top{background:var(--white)!important;border-bottom:1px solid var(--borde
 </div>
 <button type="button" class="chatfab" id="chatFab" data-chatopen="1" aria-label="Chat with KLC"><span aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.5-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14h4.5"/></svg></span><b>Chat</b><i class="kp-badge" id="chatBadge" hidden></i></button>
 <div class="chatbox" id="chatBox" hidden role="dialog" aria-labelledby="chatH">
-  <div class="cb-head"><span class="cb-av" aria-hidden="true">KLC</span><div><b id="chatH">Chat with KLC</b><small id="chatSub">Kashaf Lasani Cargo Services · we reply in office hours</small></div><button class="btn ghost sm" type="button" data-chatclose="1" aria-label="Close chat">✕</button></div>
+  <div class="cb-head"><span class="cb-av" aria-hidden="true"><img src="/klc-logo.webp" alt="" width="36" height="36"></span><div><b id="chatH">Chat with KLC</b><small id="chatSub">Kashaf Lasani Cargo Services · we reply in office hours</small></div><a class="btn ghost sm cb-wa" id="cbWa" href="https://wa.me/923006166561" target="_blank" rel="noopener" aria-label="Open WhatsApp instead"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21l1.7-5A8.5 8.5 0 1 1 8 19.3z"/><path d="M9 8.5c0 4 2.5 6.5 6.5 6.5l.8-1.8-2.2-1-1 .9c-1-.5-1.9-1.4-2.3-2.3l.9-1-1-2.2z"/></svg></a><button class="btn ghost sm" type="button" data-chatclose="1" aria-label="Close chat">✕</button></div>
   <div class="cb-msgs" id="cbMsgs"></div>
   <form class="cb-intro" id="cbIntro" hidden>
     <p>Before you ask, tell us your name and mobile so our team can reply.</p>
@@ -1605,6 +1605,7 @@ header.top{background:var(--white)!important;border-bottom:1px solid var(--borde
   <form class="cb-send" id="cbSend"><button type="button" class="cb-menu" data-cbview="opts" aria-label="Show options">☰</button><label class="cb-att" title="Send a picture, video or document"><input type="file" id="cbFile" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,application/pdf,.pdf,.xlsx,.docx,.csv,.zip,.jpg,.jpeg,.png,.webp,.gif,.mp4,.webm" hidden>📎</label><button type="button" class="cb-att" id="cbBiltyBtn" data-cbbilty="1" title="Send a bilty" hidden>🧾</button><textarea id="cbText" rows="1" placeholder="Write a message…" aria-label="Message"></textarea><button class="btn" type="submit" aria-label="Send"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg></button></form>
 </div>
 <noscript><div style="padding:16px;max-width:760px;margin:0 auto"><h1>Kashaf Lasani Cargo Services (KLC)</h1><p>Cargo and transport company in Pakistan. Bilty tracking, bilty booking and an online ledger. Main route: Sialkot to Karachi. Call or WhatsApp 0300-6166561 or 0307-6401597, office 052-4587207, email kashaf.lasani@gmail.com. Please turn on JavaScript to track a bilty.</p></div></noscript>
+<style id="klc-chat-jan">.cb-av img{width:36px;height:36px;object-fit:contain;border-radius:50%}.cb-head .cb-wa{text-decoration:none}.cb-head .cb-wa[hidden]{display:none!important}.cb-b a{color:#861D24;font-weight:600}.cb-b .cb-full{margin-top:8px}.cb-note{margin:4px 0;text-align:center;font-size:12.5px;color:var(--muted)}.cb-note a{color:#861D24;font-weight:600}</style>
 <style>
 .etabox{border:1.5px solid var(--line);border-radius:14px;padding:10px 14px;background:var(--surface);text-align:center}
 .etalbl{font:600 12px var(--body);opacity:.75}
@@ -5560,23 +5561,26 @@ function cbFormHTML(k){
 function renderChat(){
   if(!KDB)return;
   if(cbMode==="staff"){renderStaffChat();return}
-  $("#chatH").textContent="KLC Support";{const sun=new Date().toLocaleDateString("en-US",{weekday:"short",timeZone:"Asia/Karachi"})==="Sun";$("#chatSub").textContent=sun?"Closed today · we will reply on Monday":"Online · replies within minutes";$(".cb-head").classList.toggle("cb-off",sun)}$("#cbBiltyBtn").hidden=true;$(".cb-menu").hidden=false;
+  $("#chatH").textContent="KLC Support";{const sun=new Date().toLocaleDateString("en-US",{weekday:"short",timeZone:"Asia/Karachi"})==="Sun";$("#chatSub").textContent=sun?"Closed today · we will reply on Monday":"Open 24 hours, Monday to Saturday";$(".cb-head").classList.toggle("cb-off",sun)}$("#cbBiltyBtn").hidden=true;$(".cb-menu").hidden=false;$("#cbWa").hidden=false;
   const box=$("#cbMsgs"),hasName=!!(kMyThread&&kMyThread.name);
   const ask=cbView==="ask";
-  $("#cbIntro").hidden=!(ask&&!hasName);$("#cbSend").hidden=ask&&!hasName;
+  $("#cbIntro").hidden=!(ask&&!hasName&&cbTalk);$("#cbSend").hidden=!hasName;
   if(!$("#cbCity").value&&PCITIES.includes(city))$("#cbCity").value=city;
   if(!hasName&&prof.name&&!$("#cbName").value){$("#cbName").value=prof.name;if(prof.phone)$("#cbPhone").value=fmtPhone(prof.phone)}
   const nm=(kMyThread&&kMyThread.name)||prof.name||"",first=String(nm).trim().split(/\s+/)[0];
-  const welcome=`<div class="cb-msg them"><div class="cb-b">Assalam o Alaikum${first?" "+esc(first):""}! 👋<br>This is the KLC team. How can we help you today?</div><small>KLC Support</small></div>`+(kMyMsgs.length||cbAuto.length?"":`<div class="cb-chips">${(accClient?[["📒 Ask about my ledger","I have a question about my ledger."],["🧾 Ask about an invoice","I have a question about invoice for bilty no: "],["📝 Book a bilty","I want to book a bilty from Sialkot to "],["💬 Something else",""]]:[["📦 Track my bilty","I want to track my bilty. Bilty no: "],["📝 Book a bilty","I want to book a bilty from Sialkot to "],["📍 Office address and timing","Please share your office address and timing."],["💬 Something else",""]]).map(c=>`<button type="button" data-cbchip="${esc(c[1])}">${c[0]}</button>`).join("")}</div>`);
-  const autoHTML=cbAuto.map(a=>`<div class="cb-msg them"><div class="cb-b">${a.html}</div><small>Automatic reply · KLC</small></div>`).join("");
-  const msgs=kMyMsgs.map(m=>m.kind==="bilty"?kBiltyMsg(m,m.from==="customer",m.from==="klc"?"KLC · ":"",kTime(m.at)):m.kind==="file"?kFileMsg(m,"chats/"+KUID,m.from==="customer",m.from==="klc"?"KLC · ":"",kTime(m.at)):m.kind==="booking"
+  const welcome=`<div class="cb-msg them"><div class="cb-b">Assalam o Alaikum${first?" "+esc(first):""}! 👋<br>This is the KLC team. How can we help you today?</div><small>KLC Support</small></div>`+(kMyMsgs.length||cbView==="track"||cbTalk&&!hasName?"":`<div class="cb-chips">${(accClient?[["📒 Ask about my ledger","I have a question about my ledger."],["🧾 Ask about an invoice","I have a question about invoice for bilty no: "],["📦 Track a bilty","@track"],["📝 Book a bilty","@book"],["💬 Message the KLC team",""]]:[["📦 Track my bilty","@track"],["📝 Book a bilty","@book"],["📍 Office address and timing","@office"],["💬 Message the KLC team",""]]).map(c=>`<button type="button" data-cbchip="${esc(c[1])}">${c[0]}</button>`).join("")}</div>`);
+  const lastMine=[...kMyMsgs].reverse().find(m=>m.from==="customer"),seen=m=>m===lastMine&&kMyThread?(String(kMyThread.lastAt||"")>=String(m.at)&&(kMyThread.unreadKlc===false||kMyThread.lastFrom==="klc")?" · ✓✓ Seen by KLC":" · ✓ Sent"):"";
+  const autoL=cbAuto.map(a=>[a.at,`<div class="cb-msg them"><div class="cb-b">${a.html}</div><small>Automatic reply · KLC</small></div>`]);
+  const msgs=[...kMyMsgs.map(m=>[m.at,m.kind==="bilty"?kBiltyMsg(m,m.from==="customer",m.from==="klc"?"KLC · ":"",kTime(m.at)):m.kind==="file"?kFileMsg(m,"chats/"+KUID,m.from==="customer",m.from==="klc"?"KLC · ":"",kTime(m.at)):m.kind==="booking"
     ?`<div class="cb-msg me"><div class="cb-b cb-book"><b>📋 ${esc(m.title||"Request")}</b><span>${esc(m.text)}</span></div><small>✅ Sent to KLC team · ${esc(kTime(m.at))}</small></div>`
-    :`<div class="cb-msg ${m.from==="customer"?"me":"them"}"><div class="cb-b">${esc(m.text)}</div><small>${m.from==="klc"?"KLC · ":""}${esc(kTime(m.at))}</small></div>`).join("");
+    :`<div class="cb-msg ${m.from==="customer"?"me":"them"}"><div class="cb-b">${esc(m.text)}</div><small>${m.from==="klc"?"KLC · ":""}${esc(kTime(m.at))}${seen(m)}</small></div>`]),...autoL].sort((a,b)=>String(a[0]).localeCompare(String(b[0]))).map(x=>x[1]).join("")
+    +cbPend.map(t=>`<div class="cb-msg me"><div class="cb-b">${esc(t)}</div><small>Sending…</small></div>`).join("")
+    +(lastMine&&kMyMsgs[kMyMsgs.length-1]===lastMine&&!cbPend.length?`<p class="cb-note">The KLC team will reply here. For a quick answer: ${CB_WA}</p>`:"");
   const opts=cbView==="opts"?`<div class="cb-opts">${CB_OPTS.map(o=>`<button type="button" data-cbview="${o.k}"><span>${o.i}</span><b>${o.t}</b><small>${o.d}</small></button>`).join("")}</div>`:"";
-  const form=["bilty","vehicle","partner","track"].includes(cbView)?`<form class="cb-form" data-cbform="${cbView}">${cbFormHTML(cbView)}<div class="cb-fa"><button type="button" class="btn ghost sm" data-cbview="opts">← Back</button><button class="btn" type="submit">${cbView==="track"?"Track":"Send to KLC"}</button></div></form>`:"";
+  const form=["bilty","vehicle","partner","track"].includes(cbView)?`<form class="cb-form" data-cbform="${cbView}">${cbFormHTML(cbView)}<div class="cb-fa"><button type="button" class="btn ghost sm" data-cbview="ask">← Back</button><button class="btn" type="submit">${cbView==="track"?"Track":"Send to KLC"}</button></div></form>`:"";
   const old=box.querySelector(".cb-form"),keep=old&&old.dataset.cbform===cbView?Object.fromEntries(new FormData(old).entries()):null;
   const done=cbView==="done"?`<div class="cb-msg them"><div class="cb-b">${cbDoneMsg}</div></div><div class="cb-opts cb-opts-mini"><button type="button" data-cbview="opts"><span>☰</span><b>Something else?</b><small>Show the options again</small></button></div>`:"";
-  box.innerHTML=welcome+msgs+autoHTML+opts+form+done;
+  box.innerHTML=(kMyMsgs.length?welcome+msgs:msgs&&!welcome.includes("cb-chips")?welcome+msgs:msgs?welcome.replace('<div class="cb-chips">',msgs+'<div class="cb-chips">'):welcome)+opts+form+done;
   if(form&&keep){const f=box.querySelector(".cb-form");Object.entries(keep).forEach(([n,val])=>{const el=f.elements[n];if(el)el.value=val});return}
   if(form){const f=box.querySelector(".cb-form");const sel=f.querySelector('[name="to"]');if(sel){const fr=f.querySelector('[name="from"]');fr.value=BOOK_CITIES.includes(city)?city:"Sialkot";sel.value=fr.value==="Karachi"?"Lahore":"Karachi"}
     f.scrollIntoView({block:"start"});const first=f.querySelector("input:not([value]),select");}
@@ -5587,7 +5591,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-cbview]");
 document.addEventListener("submit",async e=>{
   const f=e.target.closest("[data-cbform]");if(!f)return;e.preventDefault();
   const k=f.dataset.cbform,v=Object.fromEntries(new FormData(f).entries());
-  if(k==="track"){closeChat();goTrack(String(v.bilty||"").trim());return}
+  if(k==="track"){const bt=f.querySelector("button[type=submit]");bt.disabled=true;bt.textContent="Checking…";await cbFind1(String(v.bilty||"").trim());cbView="ask";renderChat();return}
   const ph=normPhone(v.phone);if(!validMob(ph)){toast("Enter a valid mobile number, like 0300-1234567");return}
   if(v.from&&v.to&&v.from===v.to){toast("From and To cannot be the same city");return}
   let title,lines;
@@ -5606,14 +5610,24 @@ document.addEventListener("submit",async e=>{
 const siteCityNow=()=>{try{return localStorage.getItem(CITYKEY)||""}catch(e){return ""}};
 async function myThreadWrite(body){body={...body,siteCity:siteCityNow()};const ref=KDB.doc("chats/"+KUID),g=await ref.get();if(g.exists)await ref.update(body);else await ref.set({name:prof.name||"",phone:prof.phone||"",created:new Date().toISOString(),unreadCust:false,done:false,...body})}
 
-let cbAuto=[];
-document.addEventListener("click",e=>{const b=e.target.closest("[data-cbchip]");if(!b)return;cbView="ask";renderChat();setTimeout(()=>{const f=$("#cbIntro").hidden?$("#cbText"):$("#cbName");if(f){if(f.id==="cbText")f.value=b.dataset.cbchip;f.focus();try{f.setSelectionRange(f.value.length,f.value.length)}catch(_){}}},60)});
+let cbAuto=[],cbTalk=false,cbPend=[];
+let cbDraft="";
+const CB_WA='<a href="https://wa.me/923006166561" target="_blank" rel="noopener">WhatsApp 0300-6166561</a>';
+function cbSay(html){cbAuto.push({at:new Date().toISOString(),html})}
+function cbOffice(){cbSay(OFFICE.list.map(o=>`<b>${esc(o.n)}</b><br>${esc(o.a)}`).join("<br><br>")+`<br><br>🕘 ${esc(OFFICE.hours)}<br>📞 <a href="tel:0524587207">052-4587207</a> · ${CB_WA}<br><a href="${esc(OFFICE.map)}" target="_blank" rel="noopener">Open in Google Maps</a>`)}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-cbchip]");if(!b)return;const k=b.dataset.cbchip;
+  if(k==="@track"){cbView="track";renderChat();setTimeout(()=>{const f=$("#cbMsgs [name=bilty]");if(f)f.focus()},60);return}
+  if(k==="@book"){closeChat();show("bbook");return}
+  if(k==="@office"){cbOffice();renderChat();return}
+  cbTalk=true;cbDraft=k;cbView="ask";renderChat();setTimeout(()=>{const f=$("#cbIntro").hidden?$("#cbText"):$("#cbName");if(f){if(f.id==="cbText")f.value=k;f.focus();try{f.setSelectionRange(f.value.length,f.value.length)}catch(_){}}},60)});
+function cbBiltyAns(b){return `<b>Bilty ${esc(b.id)}</b> · ${esc(STATUSES[b.status]||"")}<br>${esc(BILTY_SAY[b.status]?BILTY_SAY[b.status](b):"")}<br><button type="button" class="btn sm cb-full" data-trackid="${esc(b.id)}">See full details</button>`}
+async function cbFind1(q){let r=null;try{r=await trackBilties(q)}catch(e){cbSay(`Could not check right now. Please try again, or ask on ${CB_WA}.`);return}
+  cbSay(r&&r[0]?cbBiltyAns(r[0]):`Bilty <b>${esc(q)}</b> was not found. Please check the number on your bilty slip, or ask on ${CB_WA}.`)}
+/* a bilty number anywhere in the message is answered at once; a plain number that is not a bilty stays silent */
 async function cbAutoTrack(text){
-  const m=String(text).match(/\b(?:K-?\d{6,8}|KLC-?\d{4,6})\b/i);if(!m)return;
-  const q=m[0].toUpperCase();let r=null;try{r=await trackBilties(q)}catch(e){}
-  if(!r)return;
-  const b=r[0];
-  cbAuto.push({html:b?`<b>Bilty ${esc(b.id)}</b> · ${esc(STATUSES[b.status]||"")}<br>${esc(BILTY_SAY[b.status]?BILTY_SAY[b.status](b):"")}<br><span style="font-size:12.5px;color:#7a7168">Our team will reply here if you need anything else.</span>`:`I could not find bilty <b>${esc(q)}</b> yet. Please check the number. Our team will also reply here shortly.`});
+  const t=String(text),m=t.match(/\b(?:K-?\d{6,8}|KLC-?\d{4,6})\b/i)||t.match(/(?<![\d-])\d{6}(?![\d-])/);if(!m)return;
+  const q=m[0].toUpperCase();let r=null;try{r=await trackBilties(q)}catch(e){return}
+  if(r&&r[0])cbSay(cbBiltyAns(r[0]));else if(/^K/.test(q)||/bil?l?ty|بلٹی/i.test(t))cbSay(`I could not find bilty <b>${esc(q)}</b> yet. Please check the number. Our team will also reply here.`);else return;
   renderChat();
 }
 async function sendMine(text,kind,title,c){
@@ -5628,12 +5642,14 @@ function closeChat(){$("#chatBox").hidden=true;kBadges()}
 document.addEventListener("click",e=>{if(e.target.closest("[data-chatopen]")){openChat();return}if(e.target.closest("[data-chatclose]"))closeChat()});
 $("#cbIntro").addEventListener("submit",async e=>{e.preventDefault();cbView="ask";const ph=normPhone($("#cbPhone").value);if(!validMob(ph)){toast("Enter a valid mobile number, like 0300-1234567");return}
   const nm=$("#cbName").value.trim(),cc=$("#cbCity").value;if(!cc){toast("Please choose your city");return}rememberMe(nm,ph);
-  try{const ref=KDB.doc("chats/"+KUID),g=await ref.get();if(g.exists)await ref.update({name:nm,phone:ph,city:cc,siteCity:siteCityNow()});else await ref.set({name:nm,phone:ph,city:cc,siteCity:siteCityNow(),created:new Date().toISOString(),lastAt:new Date().toISOString(),lastText:"Started a chat",lastFrom:"customer",unreadKlc:false,unreadCust:false,done:false})}catch(err){toast("Could not start the chat. Please use WhatsApp.")}});
+  try{const ref=KDB.doc("chats/"+KUID),g=await ref.get();if(g.exists)await ref.update({name:nm,phone:ph,city:cc,siteCity:siteCityNow()});else await ref.set({name:nm,phone:ph,city:cc,siteCity:siteCityNow(),created:new Date().toISOString(),lastAt:new Date().toISOString(),lastText:"Started a chat",lastFrom:"customer",unreadKlc:false,unreadCust:false,done:false})}catch(err){toast("Could not start the chat. Please use WhatsApp.");return}
+  const d=cbDraft;cbDraft="";setTimeout(()=>{const f=$("#cbText");if(f&&!f.closest("[hidden]")){if(d&&!f.value)f.value=d;f.focus()}},400)});
 $("#cbSend").addEventListener("submit",async e=>{e.preventDefault();const t=$("#cbText").value.trim();if(!t)return;
   if(cbMode==="staff"){if(!cbStaffSel)return;$("#cbText").value="";try{await kStaffSend(cbStaffSel,{kind:"chat",text:t},t)}catch(err){$("#cbText").value=t;toast("Reply not sent. Try again.")}return}
   if(!(kMyThread&&kMyThread.name)){cbView="ask";renderChat();setTimeout(()=>$("#cbName").focus(),60);return}
   $("#cbText").value="";cbView="ask";
-  try{await sendMine(t,"chat","");cbAutoTrack(t)}catch(err){$("#cbText").value=t;toast("Message not sent. Please try again or use WhatsApp.")}});
+  cbPend.push(t);renderChat();const unp=()=>{const i=cbPend.indexOf(t);if(i>=0)cbPend.splice(i,1)};
+  try{await sendMine(t,"chat","");setTimeout(()=>{unp();renderChat()},700);cbAutoTrack(t)}catch(err){unp();renderChat();$("#cbText").value=t;toast("Message not sent. Please try again or use WhatsApp.")}});
 $("#cbText").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("#cbSend").requestSubmit()}});
 function inboxHook(el,title,text,c){
   if(!KDB||!el)return;
@@ -5792,7 +5808,7 @@ async function kStaffSend(id,body,lastText){
 function kBiltyMsg(m,mine,who,when){const b=m.bilty||{};
   return `<div class="cb-msg ${mine?"me":"them"}"><div class="cb-b cb-bilty"><span class="kb-h">🧾 Bilty <b class="mono">${esc(b.id||"")}</b></span><span class="kb-r">${esc(b.from||"")} → ${esc(b.to||"")}</span><span class="pill ${esc(b.cls||"s1")}">${esc(b.status||"")}</span><button type="button" class="btn sm" data-trackid="${esc(b.id||"")}">Track this bilty</button></div><small>${esc(who)}${esc(when)}</small></div>`}
 function renderStaffChat(){
-  const box=$("#cbMsgs");$("#cbIntro").hidden=true;$(".cb-menu").hidden=true;
+  const box=$("#cbMsgs");$("#cbIntro").hidden=true;$(".cb-menu").hidden=true;$("#cbWa").hidden=true;
   if(!cbStaffSel){
     $("#chatH").textContent="KLC Inbox";const mc=myCities();$("#chatSub").textContent=(mc?"Your cities: "+mc.join(", "):"All cities")+" · tap a customer to reply";
     $("#cbSend").hidden=true;

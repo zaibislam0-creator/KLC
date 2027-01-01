@@ -2264,6 +2264,8 @@ body:has(#v-track.resonly:not([hidden])) .footer,body:has(#v-track.resonly:not([
     <button class="btn" type="submit">Sign in</button>
     <p class="hint" style="margin:0"><button class="linkbtn" type="button" id="staffForgot">Forgot password?</button> · Login is given by your KLC admin.</p>
   </form>
+  <div class="panel" id="klcWait" role="status" hidden><h2>Loading KLC data…</h2><i class="kw-b" aria-hidden="true"></i><p class="hint">Please wait a moment.</p><div id="klcWaitB" hidden><button class="btn" type="button" id="klcRetry">Try again</button><button class="btn ghost" type="button" id="klcAgain">Sign in again</button></div></div>
+  <style>#klcWait{width:100%;max-width:420px;margin:18px auto;box-sizing:border-box;text-align:center;display:grid;gap:12px}#klcWait[hidden],#klcWaitB[hidden]{display:none}#klcWait h2,#klcWait p{margin:0}#klcWaitB{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}.kw-b{display:block;height:4px;border-radius:4px;background:var(--line);overflow:hidden}.kw-b::after{content:"";display:block;height:100%;width:35%;border-radius:4px;background:var(--accent);animation:kwb 1.4s ease-in-out infinite}#klcWait.fail .kw-b{display:none}@keyframes kwb{from{transform:translateX(-100%)}to{transform:translateX(290%)}}@media(prefers-reduced-motion:reduce){.kw-b::after{animation:none;width:100%}}#v-panel:has(>#klcWait:not([hidden])) #kpLoginHead{text-align:center}#v-panel:has(>#klcWait:not([hidden]))>#lockForm{display:none!important}#klcBar{margin:10px 0;padding:9px 14px;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;background:var(--surface);font-size:13.5px}</style>
   <div id="panelBody" hidden>
   <div class="kp-head">
     <div class="kp-id"><img class="kp-logo" alt="" aria-hidden="true"><div><div class="kp-title">KLC Panel</div><div class="kp-who" id="whoami"></div></div></div>
@@ -2506,6 +2508,7 @@ body:has(#v-track.resonly:not([hidden])) .footer,body:has(#v-track.resonly:not([
         <label>Headline <small style="font-weight:400">optional if poster added</small><input id="nwTitle" placeholder="e.g. Transporters' strike: no movement from Karachi ports today"></label>
         <label>Details <small style="font-weight:400">optional if poster added</small><textarea id="nwBody" placeholder="What happened, who it affects, and what shippers should do"></textarea></label>
         <label style="display:flex;gap:8px;align-items:center;font-weight:600;color:var(--ink)"><input type="checkbox" id="nwTop" style="width:auto"> Show as a red alert at the top of the page for 3 days</label>
+        <label style="display:flex;gap:8px;align-items:center;font-weight:600;color:var(--ink)"><input type="checkbox" id="nwOne" style="width:auto" checked> Remove the earlier news when this is published (only this one stays)</label>
         <label>Auto-delete after<select id="nwExp"><option value="0">Never (I will delete it myself)</option><option value="1">1 day</option><option value="2">2 days</option><option value="3">3 days</option><option value="7">7 days</option><option value="15">15 days</option><option value="30">30 days</option></select></label>
         <button class="btn" type="submit">Publish</button>
       </form>
@@ -2869,7 +2872,7 @@ function fixStaff(){/* demo accounts and stored passwords are removed; logins li
   sessionStorage.setItem(KEY,JSON.stringify(db))}catch(e){}
 }
 fixStaff();
-function save(){if(typeof syncOK!=="undefined"&&!syncOK&&staffOK&&sbGet()){window._roHold=0;toast("Still loading the online data. Wait a moment and do it again.");window._roHold=Date.now()+2500;return false}let ro=false;try{ro=isRO()}catch(e){}if(ro){roRevert();return false}try{sessionStorage.setItem(KEY,JSON.stringify(db))}catch(e){}if(typeof klcPush==="function")klcPush();return true}
+function save(){if(typeof syncOK!=="undefined"&&!syncOK&&staffOK&&sbGet()){window._roHold=0;if(typeof klcView!=="undefined"&&klcView&&window.klcViewDb){db=Object.assign(seed(),JSON.parse(window.klcViewDb));fixStaff()}toast("NOT SAVED: photos are still loading. Wait a moment and do it again.");window._roHold=Date.now()+2500;return false}let ro=false;try{ro=isRO()}catch(e){}if(ro){roRevert();return false}try{sessionStorage.setItem(KEY,JSON.stringify(db))}catch(e){}if(typeof klcPush==="function")klcPush();return true}
 function roRevert(){try{if(window.dbClean)db=Object.assign(seed(),JSON.parse(window.dbClean))}catch(e){}window._roHold=Date.now()+2500;try{toast("Read only: your role cannot save changes")}catch(e){}if(!window._roRend){window._roRend=1;setTimeout(()=>{window._roRend=0;try{if(curView==="panel")renderPanel()}catch(e){}},0)}}
 let city="";try{city=localStorage.getItem(CITYKEY)||""}catch(e){}
 
@@ -3984,6 +3987,7 @@ function renderPanel(){
   staffOK=!!me();
   $("#staffTab").hidden=!staffOK&&curView!=="panel";
   $("#lockForm").hidden=staffOK;$("#panelBody").hidden=!staffOK;$("#kpLoginHead").hidden=staffOK;
+  if(staffOK&&!syncOK&&!klcView&&sbGet()){const w=$("#klcWait");if(w&&w.hidden)klcWait(true);$("#panelBody").hidden=true;$("#kpLoginHead").hidden=false;return}
   if(!staffOK)return;
   /* v164: choose and show the section first, so a slow or failing step below can never leave the old section on screen */
   {const al=SUBS.filter(canSub).filter(x=>!FLEET_APP||isFleetSub(x));if(!al.includes(sub))sub=al[0]||"";
@@ -5072,7 +5076,7 @@ $("#nwImg").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return
   const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const M=1000,k=Math.min(1,M/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);let u=c.toDataURL("image/webp",.82);if(!/^data:image\/webp/.test(u))u=c.toDataURL("image/jpeg",.82);nwPrevSet(u)};im.onerror=()=>toast("Could not read this image");im.src=fr.result};fr.readAsDataURL(f)});
 $("#nwImgRm").addEventListener("click",()=>{nwPrevSet("");$("#nwImg").value=""});
 $("#newsForm").addEventListener("submit",e=>{e.preventDefault();const t=$("#nwTitle").value.trim(),b=$("#nwBody").value.trim();if(!t&&!nwImgData){toast("Add a headline or a poster");return}
-  const o={id:Date.now(),tag:$("#nwTag").value,city:$("#nwCity").value,top:$("#nwTop").checked,date:new Date().toISOString(),title:t,body:b};if(nwImgData)o.img=nwImgData;const dd=+$("#nwExp").value;if(dd)o.exp=Date.now()+dd*864e5;db.news.push(o);save();e.target.reset();nwPrevSet("");pNews();toast("Post published")});
+  const o={id:Date.now(),tag:$("#nwTag").value,city:$("#nwCity").value,top:$("#nwTop").checked,date:new Date().toISOString(),title:t,body:b};if(nwImgData)o.img=nwImgData;const dd=+$("#nwExp").value;if(dd)o.exp=Date.now()+dd*864e5;if(o.tag!=="fog"&&$("#nwOne").checked)db.news=db.news.filter(n=>n.tag==="fog");db.news.push(o);save();e.target.reset();nwPrevSet("");pNews();toast("Post published")});
 document.addEventListener("click",e=>{const z=e.target.closest&&e.target.closest("[data-nwzoom]");if(!z)return;document.body.insertAdjacentHTML("beforeend",`<div class="olbg" id="nwZ" style="display:grid;place-items:center;padding:12px;cursor:zoom-out"><img src="${z.src}" alt="" style="max-width:100%;max-height:92vh;border-radius:10px;background:#fff"></div>`);$("#nwZ").addEventListener("click",()=>$("#nwZ").remove())});
 $("#savePorts").addEventListener("click",()=>{$$("#edPorts [data-pst]").forEach(x=>db.ports[x.dataset.pst].st=x.value);$$("#edPorts [data-pnote]").forEach(x=>db.ports[x.dataset.pnote].note=x.value.trim());db.portsUpdated=new Date().toISOString();save();toast("Port status saved")});
 $("#addPort").addEventListener("submit",e=>{e.preventDefault();const n=$("#apName").value.trim();if(db.ports.some(p=>p.name.toLowerCase()===n.toLowerCase())){toast("This port is already in the list");return}db.ports.push({name:n,st:"normal",note:""});save();e.target.reset();pNews()});
@@ -6613,7 +6617,7 @@ setInterval(tickEta,1000);
 /* auto-arrive timer: when a challan "In Transit" timer runs out, its bilties become Arrived (with the chosen station) */
 function fmtLeft(iso){const ms=Date.parse(iso)-Date.now();if(!(ms>0))return"0m";const m=Math.ceil(ms/60000),d=Math.floor(m/1440),h=Math.floor(m%1440/60),mm=m%60;return(d?d+"d ":"")+((d||h)?h+"h ":"")+mm+"m"}
 function runDueTimers(){
-  if(typeof me!=="function"||!me()||isRO())return;
+  if(typeof me!=="function"||!me()||isRO()||!syncOK)return;
   /* 31 Dec 2026: a tab that has not fetched the latest data in the last minute fetches it first, so an old copy never moves bilties back */
   if(syncOK&&Date.now()-(window.__klcSyncAt||0)>60000){if(!dirty&&!pushing)syncCheck();return}
   const now=Date.now(),iso=new Date().toISOString();let n=0,bf=0;
@@ -6788,13 +6792,45 @@ async function pullBilties(tok){const U=off=>BT_REST+"?in_state=is.true&select=d
   parts.forEach(j=>{all=all.concat(j.map(x=>x.data))});
   for(let off=1000+offs.length*1000,last=parts.length?parts[parts.length-1].length:0;last===1000;off+=1000){const r=await fetch(U(off),{headers:sbH(tok)});if(!r.ok)throw new Error("bread");const j=await r.json();all=all.concat(j.map(x=>x.data));last=j.length}
   return all}
-async function syncPull(quiet){
+/* 1 Jan 2027: fast load. klc_pull_lite sends the record without the large photos (a mark klc:h:<md5> in their place); klc_photos sends the photos asked for.
+   The panel opens on the light copy, saving opens only after every photo is back in place. If the server functions are missing, the old full read is used. */
+let klcView=false,klcLiteOff=false,klcPullP=null;const klcPh=new Map(),KLC_MARK=/^klc:h:([0-9a-f]{32})$/;
+const KLC_HOLD="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120"><rect width="240" height="120" fill="#eee"/><text x="120" y="65" font-family="sans-serif" font-size="14" text-anchor="middle" fill="#666">Photo is loading…</text></svg>');
+function klcMarks(d,f){Object.keys(d).forEach(k=>{if(Array.isArray(d[k]))d[k].forEach(o=>{if(o&&typeof o==="object")Object.keys(o).forEach(n=>{const m=typeof o[n]==="string"&&o[n].length===38&&o[n].match(KLC_MARK);if(m)f(o,n,m[1])})})})}
+function klcNeed(d){const s=new Set();klcMarks(d,(o,n,h)=>{if(!klcPh.has(h))s.add(h)});return [...s]}
+async function klcLite(tok){if(klcLiteOff)return null;const r=await fetch(SB_URL+"/rest/v1/rpc/klc_pull_lite",{method:"POST",headers:sbH(tok),body:"{}"});
+  if(!r.ok){if(r.status>=400&&r.status<600&&r.status!==401)klcLiteOff=true;if(klcLiteOff)return null;throw new Error("lite")}
+  const j=await r.json();klcNoStaff=!!(j&&j.error==="nostaff");if(!j||j.error||!j.data)throw new Error("read");return j}
+async function klcFill(tok,j){const need=klcNeed(j.data);if(need.length){const g=await klcRpc(tok,"klc_photos",{p_ids:need});need.forEach(h=>{if(g&&typeof g[h]==="string")klcPh.set(h,g[h])})}
+  if(klcNeed(j.data).length)return await klcPull(tok);
+  const used=new Set();klcMarks(j.data,(o,n,h)=>{used.add(h);o[n]=klcPh.get(h)});[...klcPh.keys()].forEach(h=>{if(!used.has(h))klcPh.delete(h)});return j}
+/* same result as klcPull, but photos this tab already has are not downloaded again */
+async function klcPullFast(tok){const j=await klcLite(tok);return j?await klcFill(tok,j):await klcPull(tok)}
+function klcReady(j,bl,bs){const d=j.data;delete d.bilties;d.bilties=bl;db=Object.assign(seed(),d);dbStamp=j.updated_at;btStamp=bs;fixStaff();syncOK=true;klcView=false;window.__klcSyncAt=Date.now();window.dbClean=JSON.stringify(db);docClean=JSON.stringify(docOf(db));cleanBilties();fixRoles();klcBar(false)}
+async function klcLater(j,bl,bs){for(let i=0;;i++){if(syncOK||!klcView||!staffUser&&i>3)return;
+  try{const tok=await sbToken();if(!tok)throw new Error("tok");const f=i>1?await klcPull(tok):await klcFill(tok,j);if(!klcView)return;klcReady(f,bl,bs);if(curView==="panel")renderPanelSafe();return}
+  catch(e){await new Promise(r=>setTimeout(r,6000))}}}
+function klcBar(on){let b=document.getElementById("klcBar");if(!on){if(b)b.remove();return}if(b)return;b=document.createElement("div");b.id="klcBar";b.setAttribute("role","status");b.textContent="Photos are still loading. You can look at everything now; saving opens in a moment.";const h=document.getElementById("panelBody");h.insertBefore(b,h.children[1]||null)}
+/* loading screen: on = text, off = false, fail = could not load */
+let klcWT=null;function klcWait(on,fail){const w=document.getElementById("klcWait");if(!w)return;clearInterval(klcWT);klcWT=null;w.hidden=!on&&!fail;if(w.hidden)return;
+  $("#lockForm").hidden=true;$("#panelBody").hidden=true;$("#kpLoginHead").hidden=false;
+  w.classList.toggle("fail",!!fail);w.querySelector("h2").textContent=fail?"Data could not load":"Loading KLC data…";$("#klcWaitB").hidden=!fail;
+  const p=w.querySelector("p");if(fail){p.textContent="Your data is safe online. Check the internet, then press Try again.";return}
+  const t0=Date.now(),f=()=>{const n=Math.round((Date.now()-t0)/1000);p.textContent=n<8?"Please wait a moment.":"Your internet is slow. Please do not refresh the page. "+n+" seconds"};f();klcWT=setInterval(f,1000)}
+function klcStart(){klcWait(true);return syncPull(true).then(ok=>{if(ok){klcWait(false);renderPanel()}else klcWait(false,true)})}
+document.addEventListener("click",e=>{if(e.target.id==="klcRetry")klcStart();else if(e.target.id==="klcAgain")$("#lockBtn").click()});
+/* until saving is open, a form is not sent at all, so nothing typed is lost */
+document.addEventListener("submit",e=>{if(klcView&&!syncOK&&e.target.closest&&e.target.closest("#panelBody,.modal")&&e.target.id!=="pwForm"){e.preventDefault();e.stopImmediatePropagation();toast("Photos are still loading. Press again in a moment.")}},true);
+function syncPull(quiet){return klcPullP||(klcPullP=syncPull0(quiet).finally(()=>{klcPullP=null}))}
+async function syncPull0(quiet){
   const tok=await sbToken();if(!tok)return false;klcNoStaff=false;
   try{
     /* 31 Dec 2026: the main record and the bilties load at the same time */
-    const [bs,j,bl]=await Promise.all([btMaxStamp(tok),klcPull(tok),pullBilties(tok)]);
-    {const d=j.data;delete d.bilties;d.bilties=bl;db=Object.assign(seed(),d);dbStamp=j.updated_at}
-    btStamp=bs;fixStaff();syncOK=true;window.__klcSyncAt=Date.now();window.dbClean=JSON.stringify(db);docClean=JSON.stringify(docOf(db));cleanBilties();fixRoles();return true
+    const [bs,l,bl]=await Promise.all([btMaxStamp(tok),klcLite(tok).then(async x=>x||Object.assign(await klcPull(tok),{full:1})),pullBilties(tok)]);
+    if(syncOK||l.full||!klcNeed(l.data).length){klcReady(l.full?l:await klcFill(tok,l),bl,bs);return true}
+    /* open now on a copy without photos, bring the photos in behind it */
+    {const d=JSON.parse(JSON.stringify(l.data));klcMarks(d,(o,n,h)=>{o[n]=klcPh.get(h)||KLC_HOLD});d.bilties=bl;window.klcViewDb=JSON.stringify(d);db=Object.assign(seed(),d);fixStaff();klcView=true;klcBar(true);setTimeout(()=>klcLater(l,bl,bs),0)}
+    return true
   }catch(e){if(klcNoStaff)toast("This account is switched off or has no role yet. Ask the admin.");else if(!quiet)toast("Could not reach the online data. Check the internet.");return false}
 }
 function klcPush(){if(!syncOK)return;dirty=true;clearTimeout(pushT);pushT=setTimeout(doPush,1200)}
@@ -6837,10 +6873,11 @@ async function doPush(){
     await pushBilties(tok);
     const doc=docOf(db),dj=JSON.stringify(doc);
     if(dj===docClean)return;
+    if(/"klc:h:[0-9a-f]{32}"/.test(dj)||dj.includes(KLC_HOLD)){toast("NOT SAVED: a photo is missing on this screen. Reload the page and try again.");return}
     const res=await klcRpc(tok,"klc_save",{p_data:doc,p_stamp:dbStamp});
     if(res&&res.ok){dbStamp=res.updated_at;(db.clients||[]).forEach(c=>{if(c&&c.ck)c.ck=c.code});docClean=dirty?dj:JSON.stringify(docOf(db));window.dbClean=docClean.slice(0,-1)+',"bilties":'+JSON.stringify(db.bilties)+"}"}
     else if(res&&res.error){toast(res.error==="nostaff"?"NOT SAVED: this account is switched off or has no role. Ask the admin.":res.error==="readonly"?"Read only: your role cannot save changes":"NOT SAVED: the data was not accepted. Reload the page and try again.")}
-    else if(res&&res.conflict){try{const mj=[await klcPull(tok)];
+    else if(res&&res.conflict){try{const mj=[await klcPullFast(tok)];
       const srv=mj[0].data||{};delete srv.bilties;const base=JSON.parse(window.dbClean||"{}");delete base.bilties;const st={clash:0,renum:[]};
       const mg=Object.assign(seed(),klcMerge(base,docOf(db),srv,st));if(mg.payments)mg.seq=Object.assign({},mg.seq,{"RCPT-":Math.max(+((mg.seq||{})["RCPT-"])||0,...mg.payments.map(x=>parseInt(String(x&&x.id).split("-")[1],10)||0))});mg.bilties=db.bilties;db=mg;dbStamp=mj[0].updated_at;docClean=JSON.stringify(srv);window.dbClean=JSON.stringify(Object.assign({},srv,{bilties:db.bilties}));fixStaff();
       if(JSON.stringify(docOf(db))!==docClean){dirty=true;clearTimeout(pushT);pushT=setTimeout(doPush,300)}
@@ -6854,7 +6891,7 @@ async function syncCheck(){
   if(!syncOK||dirty||pushing||!staffOK)return;const tok=await sbToken();if(!tok)return;
   try{let changed=false;
     const st1=await klcRpc(tok,"klc_stamp");if(!st1)return;
-    if(st1!==dbStamp){const mj=[await klcPull(tok)];
+    if(st1!==dbStamp){const mj=[await klcPullFast(tok)];
       if(!dirty&&!pushing){const d=mj[0].data;delete d.bilties;d.bilties=db.bilties;db=Object.assign(seed(),d);dbStamp=mj[0].updated_at;docClean=JSON.stringify(docOf(db));fixStaff();changed=true}}
     const since=btStamp?new Date(new Date(btStamp).getTime()-15000).toISOString():"1970-01-01T00:00:00Z";
     const br=await fetch(BT_REST+"?updated_at=gt."+encodeURIComponent(since)+"&select=id,data,in_state,updated_at&order=ord.asc,id.asc&limit=1000",{headers:sbH(tok)});
@@ -6875,7 +6912,7 @@ $("#lockForm").addEventListener("submit",async e=>{e.preventDefault();
   try{const r=await fetch(SB_URL+"/auth/v1/token?grant_type=password",{method:"POST",headers:sbH(),body:JSON.stringify({email,password:pw})});
     const d=await r.json().catch(()=>({}));
     if(!r.ok||!d.access_token){$("#pin").setAttribute("aria-invalid","true");$("#pin").value="";toast("Wrong email or password");return}
-    sbSet(d);$("#pin").value="";$("#staffUser").value="";$("#pin").removeAttribute("aria-invalid");const ok=await syncPull(false);if(!ok){sbSet(null);return}if(staffEnter(d.user?.email||email)){try{sessionStorage.setItem("klc-go-panel","1")}catch(e2){}location.reload();return}}
+    sbSet(d);$("#pin").value="";$("#staffUser").value="";$("#pin").removeAttribute("aria-invalid");klcWait(true);const ok=await syncPull(false);klcWait(false);if(!ok){sbSet(null);$("#lockForm").hidden=false;return}if(staffEnter(d.user?.email||email))show("panel");else $("#lockForm").hidden=false}
   catch(err){toast("No internet. Try again.")}finally{btn.disabled=false}});
 $("#staffForgot").addEventListener("click",async()=>{const em=$("#staffUser").value.trim();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){toast("Type your email above first");return}
   await sbRecover(em);toast("If this email has a login, a reset link has been sent.")});
@@ -6885,11 +6922,11 @@ if(FLEET_APP){setTimeout(()=>show("panel"),300);try{const h=document.querySelect
 try{if(sessionStorage.getItem("klc-go-panel")){sessionStorage.removeItem("klc-go-panel");setTimeout(()=>show("panel"),400)}}catch(e){}
 /* public News & Updates: staff data is private, so customers read it through the public_news function */
 window.klcNewsP=(async function pubNews(){try{if(sbGet())return;const r=await fetch(SB_URL+"/rest/v1/rpc/public_news",{method:"POST",headers:sbH(),body:"{}"});if(!r.ok)return;const j=await r.json();if(!j||!Array.isArray(j.news))return;db.news=j.news;db.ports=Array.isArray(j.ports)?j.ports:[];db.portsUpdated=j.portsUpdated||"";db.vessels=Array.isArray(j.vessels)?j.vessels:[];db.vesselsUpdated=j.vesselsUpdated||"";renderRates()}catch(e){}})();
-if(staffOK&&sbGet())syncPull(true).then(ok=>{if(ok){renderPanel()}else{toast("Online data not reachable. Showing the last saved copy.")}});
+if(staffOK&&sbGet())klcStart();
 (function(){const h=location.hash||"";if(/type=recovery/.test(h)&&/access_token=/.test(h)){const p=new URLSearchParams(h.slice(1));
-  sbSet({access_token:p.get("access_token"),refresh_token:p.get("refresh_token"),expires_in:+p.get("expires_in")||3600});
+  window.klcRecov=1;sbSet({access_token:p.get("access_token"),refresh_token:p.get("refresh_token"),expires_in:+p.get("expires_in")||3600});
   history.replaceState(null,"",location.pathname+location.search);
-  fetch(SB_URL+"/auth/v1/user",{headers:sbH(p.get("access_token"))}).then(r=>r.json()).then(u=>{if(u&&u.email){syncPull(true).then(()=>{staffEnter(u.email);show("panel");pwModal(true)})}}).catch(()=>{})}})();
+  fetch(SB_URL+"/auth/v1/user",{headers:sbH(p.get("access_token"))}).then(r=>r.json()).then(u=>{if(u&&u.email){window.klcRecov=1;syncPull(true).then(()=>{staffEnter(u.email);show("panel");pwModal(true)})}}).catch(()=>{})}})();
 $("#lockBtn").addEventListener("click",()=>{staffOK=false;staffUser="";staffName="";try{sessionStorage.removeItem("klc-staff-user")}catch(err){}sbSet(null);syncOK=false;wipeDevice();location.reload();return;renderPanel();if(typeof kBadges==="function"){kBadges();closeChat()}toast("Signed out")});
 
 
@@ -8383,7 +8420,7 @@ f.addEventListener("submit",function(){try{var on=document.getElementById("staff
 document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest("#lockBtn")){/* end this sign-in on the server too (only this device) */try{var s0=sbGet();if(s0&&s0.access_token)fetch(SB_URL+"/auth/v1/logout?scope=local",{method:"POST",headers:sbH(s0.access_token),keepalive:true}).catch(function(){})}catch(_){}try{localStorage.removeItem("klc-sb")}catch(_){}}},true);
 /* come back signed in */
 var kept=null;try{if(localStorage.getItem("klc-keep")==="1")kept=localStorage.getItem("klc-sb")}catch(_){}
-if(!kept||staffOK||(typeof sbGet==="function"&&sbGet()))return;
+if(!kept||staffOK||window.klcRecov)return;
 try{sessionStorage.setItem("klc-sb",kept)}catch(_){return}
 var h=f.querySelector("h2"),h0=h?h.textContent:"";if(h)h.textContent="Signing you in…";if(btn)btn.disabled=true;
 var fail=function(msg){try{sessionStorage.removeItem("klc-sb");localStorage.removeItem("klc-sb")}catch(_){}if(h)h.textContent=h0;if(btn)btn.disabled=false;if(msg)toast(msg)};
@@ -8391,7 +8428,7 @@ var fail=function(msg){try{sessionStorage.removeItem("klc-sb");localStorage.remo
   var tok=await sbToken();if(!tok){fail("Please sign in again.");return}
   var r=await fetch(SB_URL+"/auth/v1/user",{headers:sbH(tok)});if(!r.ok){fail("Please sign in again.");return}
   var u=await r.json();if(!u||!u.email){fail("Please sign in again.");return}
-  var ok=await syncPull(false);if(!ok){if(h)h.textContent=h0;if(btn)btn.disabled=false;try{sessionStorage.removeItem("klc-sb")}catch(_){}toast("No internet. Try again.");return}
+  klcWait(true);var ok=await syncPull(false);klcWait(false);if(!ok){f.hidden=false;if(h)h.textContent=h0;if(btn)btn.disabled=false;try{sessionStorage.removeItem("klc-sb")}catch(_){}toast("No internet. Try again.");return}
   if(staffEnter(u.email)){try{show("panel")}catch(_){}}else fail("")
 }catch(err){if(h)h.textContent=h0;if(btn)btn.disabled=false;try{sessionStorage.removeItem("klc-sb")}catch(_){}}})();
 })();
